@@ -20,10 +20,14 @@ async function main() {
   try {
     await database.initialise(); await database.start(); await database.createDatabase("breeze_payment_tests");
     process.env.DATABASE_URL = process.env.DIRECT_URL = `postgresql://postgres:${password}@127.0.0.1:${port}/breeze_payment_tests`;
-    delete process.env.EMAIL_HOST; delete process.env.EMAIL_USERNAME; delete process.env.TYPESAFE_API_KEY; delete process.env.AI_GATEWAY_API_KEY;
+    const clearExternalEnv = () => {
+      for (const key of ["EMAIL_HOST", "EMAIL_USERNAME", "EMAIL_PASSWORD", "TYPESAFE_API_KEY", "TYPESAFE_MODEL", "AI_GATEWAY_API_KEY", "AI_GATEWAY_JEV_MODEL", "CLOUDFLARE_API_TOKEN", "CLOUDFLARE_ACCOUNT_ID", "CLOUDFLARE_CLEF_MODEL"]) delete process.env[key];
+    };
+    clearExternalEnv();
     const migration = spawnSync(process.execPath, [path.resolve("node_modules/prisma/build/index.js"), "migrate", "deploy"], { env: process.env, encoding: "utf8" });
     assert.equal(migration.status, 0, migration.stderr);
     ({ prisma } = await import("../../lib/prisma"));
+    clearExternalEnv();
     const { createCheckout, submitPayment } = await import("../../lib/payments/customer");
     const { approvePayment, reconcileAccount } = await import("../../lib/payments/service");
     const { csvGrid, suggestColumns } = await import("../../lib/payments/statements");
@@ -128,7 +132,7 @@ async function main() {
         const reviewOrders = await prisma.submittedTransaction.findMany({ where: { token: { in: [nextToken, thirdToken] } } });
         assert.ok(reviewOrders.every(order => order.paymentStatus === "NEEDS_REVIEW" && !order.approved), "a Jev label never approves");
         const labels = await reviewLabelsFor(reviewOrders);
-        assert.deepEqual(labels.get(nextToken), [{ label: "incoming", confidence: 0.93, bankReference: "612345678902" }]);
+        assert.deepEqual(labels.get(nextToken), [{ label: "incoming", confidence: 0.93, model: "vercel-gateway:typesafe-ai/jev", bankReference: "612345678902" }]);
         assert.deepEqual(labels.get(thirdToken), labels.get(nextToken));
       } finally { global.fetch = realFetch; delete process.env.AI_GATEWAY_API_KEY; }
       console.log("PASS: Jev labels review-queue bank entries once, as a suggestion that never approves");

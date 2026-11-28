@@ -4,7 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { paymentAdmin, paymentError } from "@/lib/payments/http";
 import { reconcileAccount } from "@/lib/payments/service";
 import { deliverPaymentEmail, drainPaymentEmails } from "@/lib/payments/email";
-import { jevConfigured } from "@/lib/payments/jev";
+import { jevConfigured, jevProviderModel } from "@/lib/payments/jev";
 import { labelReviewCredits, reviewLabelsFor } from "@/lib/payments/review-labels";
 
 export const maxDuration = 300;
@@ -18,7 +18,7 @@ export async function GET(req: NextRequest) {
     } });
     const statements = await prisma.bankStatement.findMany({ where: { ...(accountId ? { accountId } : {}) }, take: 30, orderBy: { importedAt: "desc" }, select: { id: true, filename: true, format: true, reviewed: true, importedAt: true, account: { select: { label: true } } } });
     const jevLabels = await reviewLabelsFor(orders);
-    return NextResponse.json({ orders: orders.map(order => ({ ...order, amount: order.amount.toString(), accommodation_price: order.accommodation_price.toString(), jevLabels: jevLabels.get(order.token) || [] })), statements, jevConfigured: jevConfigured() }, { headers: { "Cache-Control": "private, no-store" } });
+    return NextResponse.json({ orders: orders.map(order => ({ ...order, amount: order.amount.toString(), accommodation_price: order.accommodation_price.toString(), jevLabels: jevLabels.get(order.token) || [] })), statements, jevConfigured: jevConfigured(), jevModel: jevProviderModel() }, { headers: { "Cache-Control": "private, no-store" } });
   } catch (error) { return paymentError(error); }
 }
 

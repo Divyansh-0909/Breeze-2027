@@ -46,7 +46,10 @@ export async function labelReviewCredits(accountId: string, limit = 20) {
     try {
       const result = await jevReview(reviewCreditText(credit));
       if (!result.enabled) break;
-      await prisma.bankCredit.update({ where: { id: credit.id }, data: { jevLabel: result.classification, jevConfidence: result.confidence, jevCheckedAt: new Date() } });
+      await prisma.bankCredit.update({
+        where: { id: credit.id },
+        data: { jevLabel: result.classification, jevConfidence: result.confidence, jevModel: result.providerModel, jevCheckedAt: new Date() },
+      });
       labelled++;
     } catch (error) {
       return { labelled, error: error instanceof Error ? error.message : "Jev labelling failed." };
@@ -58,17 +61,17 @@ export async function labelReviewCredits(accountId: string, limit = 20) {
 /** Jev labels for the bank entries behind each review order, keyed by order token. */
 export async function reviewLabelsFor(orders: (ReviewOrder & { token: string; paymentAccountId: string | null; paymentStatus: string })[]) {
   const review = orders.filter(order => REVIEW_STATUSES.includes(order.paymentStatus) && order.paymentAccountId);
-  const labels = new Map<string, { label: string; confidence: number; bankReference: string | null }[]>();
+  const labels = new Map<string, { label: string; confidence: number; model: string | null; bankReference: string | null }[]>();
   if (!review.length) return labels;
   const orderCodes = review.flatMap(order => order.paymentReference ? [order.paymentReference] : []);
   const bankRefs = review.flatMap(order => [order.claimedBankReference, order.bankReference].filter((ref): ref is string => Boolean(ref)));
   const credits = await prisma.bankCredit.findMany({
     where: { accountId: { in: [...new Set(review.map(order => order.paymentAccountId as string))] }, jevLabel: { not: null }, OR: [{ orderReferences: { hasSome: orderCodes } }, { bankReference: { in: bankRefs } }] },
-    select: { accountId: true, orderReferences: true, bankReference: true, jevLabel: true, jevConfidence: true },
+    select: { accountId: true, orderReferences: true, bankReference: true, jevLabel: true, jevConfidence: true, jevModel: true },
   });
   for (const order of review) {
     const related = credits.filter(credit => creditRelatesTo(order, credit));
-    if (related.length) labels.set(order.token, related.map(credit => ({ label: credit.jevLabel as string, confidence: credit.jevConfidence ?? 0, bankReference: credit.bankReference })));
+    if (related.length) labels.set(order.token, related.map(credit => ({ label: credit.jevLabel as string, confidence: credit.jevConfidence ?? 0, model: credit.jevModel ?? null, bankReference: credit.bankReference })));
   }
   return labels;
 }
