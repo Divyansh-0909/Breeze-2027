@@ -1,30 +1,10 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import fs from "node:fs";
-import path from "node:path";
 import { loadEnvConfig } from "@next/env";
 import { NextRequest } from "next/server";
+import { assertSafeDevDatabaseEnvironment } from "../../lib/payments/dev-db-guard";
 
 loadEnvConfig(process.cwd());
-
-function readProdDirectHost(): string | null {
-  const prodPath = path.resolve(".env.prod.local");
-  if (!fs.existsSync(prodPath)) return null;
-  const content = fs.readFileSync(prodPath, "utf8");
-  for (const line of content.split(/\r?\n/)) {
-    const trimmed = line.trim();
-    if (!trimmed || trimmed.startsWith("#")) continue;
-    const eq = trimmed.indexOf("=");
-    if (eq === -1) continue;
-    const key = trimmed.slice(0, eq).trim();
-    if (key === "PROD_DIRECT_URL") {
-      const raw = trimmed.slice(eq + 1).trim().replace(/^["']|["']$/g, "");
-      if (!raw) return null;
-      return new URL(raw).hostname;
-    }
-  }
-  return null;
-}
 
 function assertSafeDevEnvironment() {
   if (process.env.BREEZE_E2E_DEV_DB !== "yes") {
@@ -33,22 +13,7 @@ function assertSafeDevEnvironment() {
   if (process.env.EMAIL_HOST || process.env.EMAIL_USERNAME) {
     throw new Error("Refusing to run: EMAIL_HOST and EMAIL_USERNAME must be unset during e2e-dev.");
   }
-  const directUrl = process.env.DIRECT_URL;
-  if (!directUrl) throw new Error("Refusing to run: DIRECT_URL is missing.");
-  const devHost = new URL(directUrl).hostname;
-  const isLocal = devHost === "127.0.0.1" || devHost === "localhost";
-  if (!isLocal) {
-    const prodHost = readProdDirectHost();
-    if (prodHost) {
-      if (prodHost === devHost) {
-        throw new Error(`Refusing to run: DIRECT_URL host (${devHost}) matches PROD_DIRECT_URL host.`);
-      }
-    } else if (process.env.BREEZE_E2E_ALLOW_REMOTE_HOST !== devHost) {
-      throw new Error(
-        `Refusing to run: DIRECT_URL host (${devHost}) is remote and .env.prod.local is absent. Set BREEZE_E2E_ALLOW_REMOTE_HOST=${devHost} if approved for this test database.`,
-      );
-    }
-  }
+  assertSafeDevDatabaseEnvironment(process.env);
 }
 
 type CheckRow = { check: string; status: "PASS" | "FAIL"; detail: string };

@@ -1,12 +1,18 @@
 import { loadEnvConfig } from "@next/env";
+import { assertSafeDevDatabaseEnvironment, shouldEnforceWorkerDevGuard } from "../../lib/payments/dev-db-guard";
 loadEnvConfig(process.cwd());
 
 async function main() {
+  if (!process.env.DATABASE_URL || process.env.DATABASE_URL.includes("USER:PASSWORD@HOST")) {
+    throw new Error("Configure DATABASE_URL before starting the payment worker.");
+  }
+  if (shouldEnforceWorkerDevGuard(process.env, process.argv)) {
+    assertSafeDevDatabaseEnvironment(process.env);
+  }
   const { prisma } = await import("../../lib/prisma");
   const { reconcileAccount } = await import("../../lib/payments/service");
   const { drainPaymentEmails } = await import("../../lib/payments/email");
   const { labelReviewCredits } = await import("../../lib/payments/review-labels");
-  if (!process.env.DATABASE_URL || process.env.DATABASE_URL.includes("USER:PASSWORD@HOST")) throw new Error("Configure a development DATABASE_URL before starting the payment worker.");
   let stopping = false;
   process.on("SIGINT", () => { stopping = true; });
   process.on("SIGTERM", () => { stopping = true; });

@@ -16,59 +16,77 @@ type JevTarget = {
   maxChars: number;
 };
 
-function parseCloudflareModel(raw: string | undefined) {
+function parseCloudflareModel(raw: string | undefined): { model: (typeof ALLOWED_CLOUDFLARE_MODELS)[number] | null; error: string | null } {
   const value = raw?.trim();
-  if (!value) return "clef" as const;
+  if (!value) return { model: "clef", error: null };
   if ((ALLOWED_CLOUDFLARE_MODELS as readonly string[]).includes(value)) {
-    return value as (typeof ALLOWED_CLOUDFLARE_MODELS)[number];
+    return { model: value as (typeof ALLOWED_CLOUDFLARE_MODELS)[number], error: null };
   }
-  throw new Error('Invalid CLOUDFLARE_CLEF_MODEL. Use "clef" or "clef-flash".');
+  return { model: null, error: 'Clef is not configured: invalid CLOUDFLARE_CLEF_MODEL (use "clef" or "clef-flash").' };
 }
 
-function jevTarget(): JevTarget | null {
-  const cfModel = parseCloudflareModel(process.env.CLOUDFLARE_CLEF_MODEL);
+function jevTargetResult(): { target: JevTarget | null; error: string | null } {
+  const { model: cfModel, error: modelError } = parseCloudflareModel(process.env.CLOUDFLARE_CLEF_MODEL);
+  if (modelError || !cfModel) {
+    return { target: null, error: modelError || 'Clef is not configured: invalid CLOUDFLARE_CLEF_MODEL.' };
+  }
   const cfAccountId = process.env.CLOUDFLARE_ACCOUNT_ID?.trim();
   const cfToken = process.env.CLOUDFLARE_API_TOKEN?.trim();
   if (cfAccountId && cfToken) {
     return {
-      provider: "cloudflare",
-      url: `https://api.cloudflare.com/client/v4/accounts/${cfAccountId}/ai/run/@cf/cloudflare/${cfModel}`,
-      apiKey: cfToken,
-      model: cfModel,
-      accountId: cfAccountId,
-      maxChars: 260000,
+      target: {
+        provider: "cloudflare",
+        url: `https://api.cloudflare.com/client/v4/accounts/${cfAccountId}/ai/run/@cf/cloudflare/${cfModel}`,
+        apiKey: cfToken,
+        model: cfModel,
+        accountId: cfAccountId,
+        maxChars: 260000,
+      },
+      error: null,
     };
   }
   const directKey = process.env.TYPESAFE_API_KEY?.trim();
   if (directKey) {
     return {
-      provider: "typesafe",
-      url: DIRECT_URL,
-      apiKey: directKey,
-      model: process.env.TYPESAFE_MODEL?.trim() || "jev-latest",
-      maxChars: 24000,
+      target: {
+        provider: "typesafe",
+        url: DIRECT_URL,
+        apiKey: directKey,
+        model: process.env.TYPESAFE_MODEL?.trim() || "jev-latest",
+        maxChars: 24000,
+      },
+      error: null,
     };
   }
   const gatewayKey = process.env.AI_GATEWAY_API_KEY?.trim();
   if (gatewayKey) {
     return {
-      provider: "vercel-gateway",
-      url: GATEWAY_URL,
-      apiKey: gatewayKey,
-      model: process.env.AI_GATEWAY_JEV_MODEL?.trim() || "typesafe-ai/jev",
-      maxChars: 24000,
+      target: {
+        provider: "vercel-gateway",
+        url: GATEWAY_URL,
+        apiKey: gatewayKey,
+        model: process.env.AI_GATEWAY_JEV_MODEL?.trim() || "typesafe-ai/jev",
+        maxChars: 24000,
+      },
+      error: null,
     };
   }
-  return null;
+  return { target: null, error: null };
 }
 
 export function jevConfigured() {
-  return jevTarget() !== null;
+  return jevTargetResult().target !== null;
 }
 
 export function jevProviderModel() {
-  const target = jevTarget();
+  const { target } = jevTargetResult();
   return target ? `${target.provider}:${target.model}` : null;
+}
+
+export function jevConfigMessage() {
+  const { target, error } = jevTargetResult();
+  if (target) return null;
+  return error ? `${error} Exact matching remains available.` : "Clef/Jev is not configured. Exact matching remains available.";
 }
 
 function redactSecrets(message: string, target: JevTarget) {
@@ -114,8 +132,13 @@ function formatErrorMessage(status: number | null, detail: unknown, target: JevT
 }
 
 export async function jevReview(text: string) {
-  const target = jevTarget();
-  if (!target) return { enabled: false as const, message: "Clef/Jev is not configured. Exact matching remains available." };
+  const { target, error } = jevTargetResult();
+  if (!target) {
+    return {
+      enabled: false as const,
+      message: error ? `${error} Exact matching remains available.` : "Clef/Jev is not configured. Exact matching remains available.",
+    };
+  }
   const label = target.provider === "cloudflare" ? "Clef" : "Jev";
   const response = await fetch(target.url, {
     method: "POST",

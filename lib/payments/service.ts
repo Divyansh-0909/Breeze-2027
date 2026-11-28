@@ -1,6 +1,6 @@
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
-import { exactPaymentMatch, MatchCredit } from "./core";
+import { exactPaymentMatch, isReversalDescription, MatchCredit } from "./core";
 import { PaymentError } from "./http";
 import { deliverPaymentEmail } from "./email";
 
@@ -62,31 +62,53 @@ export async function approvePayment(token: string, actor: string, creditId?: st
 export async function reconcileAccount(accountId: string, actor: string, afterToken?: string, onlyToken?: string) {
   const account = await prisma.paymentAccount.findUniqueOrThrow({ where: { id: accountId } });
   const rows = await prisma.bankCredit.findMany({ where: { accountId }, include: { statement: { select: { reviewed: true } }, matchedOrder: { select: { token: true } } } });
+  const credits = rows.map(toMatchCredit);
   const candidates = await prisma.submittedTransaction.findMany({ where: { paymentAccountId: accountId, approved: false, rejected: false, ...(onlyToken ? { token: onlyToken } : afterToken ? { token: { gt: afterToken } } : {}) }, orderBy: { token: "asc" }, take: 101 });
   const orders = candidates.slice(0, 100);
   let approved = 0, review = 0, waiting = 0;
   for (const order of orders) {
-    const match = exactPaymentMatch(order, rows.map(toMatchCredit), account.noteMatchingVerified);
-    if (match.credit) {
+    try {
+      const match = exactPaymentMatch(order, credits, account.noteMatchingVerified);
+      if (match.credit) {
+        try {
+          const result = await approvePayment(order.token, actor, match.credit.id, false);
+          if (result.changed) {
+            match.credit.matchedToken = order.token;
+            approved++;
+          }
+          continue;
+        } catch (error) {
+          if (!(error instanceof PaymentError)) throw error;
+          match.reason = error.message;
+        }
+      }
+      const noEntry = match.reason.startsWith("Waiting for");
+      const status = noEntry ? (order.paymentReportedAt ? "AWAITING_STATEMENT" : "AWAITING_PAYMENT") : "NEEDS_REVIEW";
+      // Never overwrite an approval from a concurrent reviewer/import.
+      await prisma.submittedTransaction.updateMany({ where: { token: order.token, approved: false, rejected: false }, data: { paymentStatus: status, paymentReviewReason: noEntry ? null : match.reason } });
+      if (noEntry) waiting++; else review++;
+    } catch (error) {
+      console.error("Reconcile order failed:", error instanceof Error ? error.name : "Unknown error");
       try {
-        const result = await approvePayment(order.token, actor, match.credit.id, false);
-        if (result.changed) approved++;
-        continue;
-      } catch (error) {
-        if (!(error instanceof PaymentError)) throw error;
-        match.reason = error.message;
+        await prisma.submittedTransaction.updateMany({
+          where: { token: order.token, approved: false, rejected: false },
+          data: { paymentStatus: "NEEDS_REVIEW", paymentReviewReason: "Automatic matching failed; manual review is required." },
+        });
+        review++;
+      } catch (fallbackError) {
+        console.error("Reconcile fallback update failed:", fallbackError instanceof Error ? fallbackError.name : "Unknown error");
       }
     }
-    const noEntry = match.reason.startsWith("Waiting for");
-    const status = noEntry ? (order.paymentReportedAt ? "AWAITING_STATEMENT" : "AWAITING_PAYMENT") : "NEEDS_REVIEW";
-    // Never overwrite an approval from a concurrent reviewer/import.
-    await prisma.submittedTransaction.updateMany({ where: { token: order.token, approved: false, rejected: false }, data: { paymentStatus: status, paymentReviewReason: noEntry ? null : match.reason } });
-    if (noEntry) waiting++; else review++;
   }
-  // A later statement may report a reversal of a previously confirmed payment.
-  for (const row of rows.filter(row => row.direction === "DEBIT" || row.conflict)) {
-    if (!row.bankReference) continue;
-    const affected = await prisma.submittedTransaction.findMany({ where: { paymentAccountId: accountId, approved: true, bankReference: row.bankReference, paymentStatus: { not: "APPROVED_REVIEW_REQUIRED" } } });
+  // A later statement may report a reversal or conflict of a previously confirmed payment.
+  for (const row of rows.filter(row => row.direction === "DEBIT" || row.conflict || isReversalDescription(row.description))) {
+    const matchFilters: Prisma.SubmittedTransactionWhereInput[] = [];
+    if (row.bankReference) matchFilters.push({ bankReference: row.bankReference });
+    if (row.orderReferences.length) matchFilters.push({ paymentReference: { in: row.orderReferences } });
+    if (!matchFilters.length) continue;
+    const affected = await prisma.submittedTransaction.findMany({
+      where: { paymentAccountId: accountId, approved: true, paymentStatus: { not: "APPROVED_REVIEW_REQUIRED" }, OR: matchFilters },
+    });
     for (const order of affected) await prisma.$transaction([
       prisma.submittedTransaction.update({ where: { token: order.token }, data: { paymentStatus: "APPROVED_REVIEW_REQUIRED", paymentReviewReason: "A later bank entry indicates a possible reversal or conflict. Review fulfillment and refund status." } }),
       prisma.paymentAudit.create({ data: { token: order.token, action: "REVERSAL_REVIEW", actor, details: { creditId: row.id } } }),

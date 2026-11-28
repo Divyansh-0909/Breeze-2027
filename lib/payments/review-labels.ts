@@ -2,7 +2,7 @@
 // so the team can sort the queue faster. Labels are advisory only: exact matching
 // in core.ts never reads them, and nothing here approves, rejects or changes an order.
 import { prisma } from "@/lib/prisma";
-import { jevConfigured, jevReview } from "./jev";
+import { jevConfigMessage, jevConfigured, jevReview } from "./jev";
 
 export const REVIEW_STATUSES = ["NEEDS_REVIEW", "APPROVED_REVIEW_REQUIRED"];
 
@@ -27,7 +27,7 @@ export function reviewCreditText(credit: { bookedAt: Date; direction: string; am
  * Best-effort: stops at the first Jev error and leaves the remaining entries for the next run.
  */
 export async function labelReviewCredits(accountId: string, limit = 20) {
-  if (!jevConfigured()) return { labelled: 0, skipped: "Jev is not configured." };
+  if (!jevConfigured()) return { labelled: 0, skipped: jevConfigMessage() || "Clef/Jev is not configured." };
   const orders = await prisma.submittedTransaction.findMany({
     where: { paymentAccountId: accountId, paymentStatus: { in: REVIEW_STATUSES } },
     select: { paymentAccountId: true, paymentReference: true, claimedBankReference: true, bankReference: true },

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { jevConfigured, jevProviderModel, jevReview } from "../../lib/payments/jev";
+import { jevConfigMessage, jevConfigured, jevProviderModel, jevReview } from "../../lib/payments/jev";
 
 const KEYS = [
   "CLOUDFLARE_ACCOUNT_ID",
@@ -87,12 +87,18 @@ test("CLOUDFLARE_CLEF_MODEL selects clef-flash and supports unwrapped responses"
   assert.equal(result.providerModel, "cloudflare:clef-flash");
 }));
 
-test("Invalid CLOUDFLARE_CLEF_MODEL is rejected", async () => withEnv(async () => {
+test("Invalid CLOUDFLARE_CLEF_MODEL returns not configured without throwing", async () => withEnv(async () => {
   process.env.CLOUDFLARE_ACCOUNT_ID = "acct-test-only";
   process.env.CLOUDFLARE_API_TOKEN = "cf-token-test-only";
   process.env.CLOUDFLARE_CLEF_MODEL = "clef-ultra-invalid";
-  assert.throws(() => jevConfigured(), /CLOUDFLARE_CLEF_MODEL/);
-  await assert.rejects(jevReview("UPI credit"), /CLOUDFLARE_CLEF_MODEL/);
+  assert.equal(jevConfigured(), false);
+  assert.equal(jevProviderModel(), null);
+  assert.match(jevConfigMessage() || "", /not configured.*CLOUDFLARE_CLEF_MODEL/i);
+  const review = await jevReview("UPI credit");
+  assert.equal(review.enabled, false);
+  assert.match(review.message, /not configured.*CLOUDFLARE_CLEF_MODEL/i);
+  assert.equal(review.message.includes("acct-test-only"), false);
+  assert.equal(review.message.includes("cf-token-test-only"), false);
 }));
 
 test("Provider fallback order: Cloudflare -> direct TypeSafe -> Vercel Gateway", async () => withEnv(async () => {

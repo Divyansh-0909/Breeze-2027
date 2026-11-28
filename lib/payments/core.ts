@@ -67,6 +67,46 @@ export function upiPaymentUrl(input: { upiId: string; payeeName: string; amount:
 
 export const sha256 = (value: string | Uint8Array) => createHash("sha256").update(value).digest("hex");
 
+const REVERSAL_PATTERN =
+  /\b(?:revers(?:al|ed|e)?|refund(?:ed|s)?|chargeback|failed|bounced|rev|ret|rtn|returns?|returned|w+a+p[au]s|vapas|wapsi|vaapsi|lautay[ae]|lotay[ae])\b/i;
+
+export function isReversalDescription(text: string): boolean {
+  return REVERSAL_PATTERN.test(text);
+}
+
+export function detectReceiptImageType(bytes: Uint8Array): "image/jpeg" | "image/png" | "image/webp" | null {
+  if (bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) {
+    return "image/jpeg";
+  }
+  if (
+    bytes.length >= 8 &&
+    bytes[0] === 0x89 &&
+    bytes[1] === 0x50 &&
+    bytes[2] === 0x4e &&
+    bytes[3] === 0x47 &&
+    bytes[4] === 0x0d &&
+    bytes[5] === 0x0a &&
+    bytes[6] === 0x1a &&
+    bytes[7] === 0x0a
+  ) {
+    return "image/png";
+  }
+  if (
+    bytes.length >= 12 &&
+    bytes[0] === 0x52 &&
+    bytes[1] === 0x49 &&
+    bytes[2] === 0x46 &&
+    bytes[3] === 0x46 &&
+    bytes[8] === 0x57 &&
+    bytes[9] === 0x45 &&
+    bytes[10] === 0x42 &&
+    bytes[11] === 0x50
+  ) {
+    return "image/webp";
+  }
+  return null;
+}
+
 export type MatchOrder = {
   token: string; paymentAccountId: string | null; paymentReference: string | null;
   claimedBankReference: string | null; amount: bigint; created_at: Date;
@@ -105,6 +145,6 @@ export function exactPaymentMatch(order: MatchOrder, rows: MatchCredit[], noteMa
   const orderDay = Date.UTC(indiaTime.getUTCFullYear(), indiaTime.getUTCMonth(), indiaTime.getUTCDate());
   const days = (credit.bookedAt.getTime() - orderDay) / 86400000;
   if (days < 0 || days > 30 || credit.bookedAt.getTime() > Date.now() + 86400000) return { credit: null, reason: "The statement date falls outside the order's payment window." };
-  if (/\b(?:revers(?:al|ed)|refund(?:ed)?|chargeback|failed)\b/i.test(credit.description)) return { credit: null, reason: "The statement description indicates a reversal, refund, or failed payment." };
+  if (isReversalDescription(credit.description)) return { credit: null, reason: "The statement description indicates a reversal, refund, or failed payment." };
   return { credit, reason: exactOrderNote ? "Exact order reference, receiving account, amount, and bank credit matched." : "Exact bank reference, receiving account, and amount matched." };
 }

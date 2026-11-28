@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { mapStatementRows, ColumnMap, csvGrid, StatementGrid } from "./statements";
+import { isReversalDescription } from "./core";
 import { PaymentError } from "./http";
 
 export async function commitStatement(input: { statementId: string; columns: ColumnMap; dateOrder: "DMY" | "MDY"; correctedCsv?: string; accountConfirmed: boolean; extractionConfirmed: boolean }, actor: string) {
@@ -25,8 +26,7 @@ export async function commitStatement(input: { statementId: string; columns: Col
     const conflicts = new Set<string>();
     for (const row of data) {
       const prior = byIdentity.get(row.identity);
-      const reversal = (text: string) => /\b(?:revers(?:al|ed)|refund(?:ed)?|chargeback|failed)\b/i.test(text);
-      if (prior && (prior.amountPaise !== row.amountPaise || prior.bookedAt.getTime() !== row.bookedAt.getTime() || prior.orderReferences.join(",") !== row.orderReferences.join(",") || reversal(prior.description) !== reversal(row.description))) conflicts.add(prior.id);
+      if (prior && (prior.amountPaise !== row.amountPaise || prior.bookedAt.getTime() !== row.bookedAt.getTime() || prior.orderReferences.join(",") !== row.orderReferences.join(",") || isReversalDescription(prior.description) !== isReversalDescription(row.description))) conflicts.add(prior.id);
     }
     if (conflicts.size) await tx.bankCredit.updateMany({ where: { id: { in: [...conflicts] } }, data: { conflict: true } });
     await tx.bankStatement.update({ where: { id: statement.id }, data: { reviewed: true, importedBy: actor, extractedRows: { headers: grid.headers, rows: grid.rows, warnings: grid.warnings, columns: input.columns, dateOrder: input.dateOrder, manuallyCorrected: Boolean(input.correctedCsv), transactionCount: parsed.rows.length } } });
