@@ -358,6 +358,44 @@ async function main() {
     assert.equal(await prisma.contactSubmission.count({ where: { email: "contact@example.invalid" } }), 1);
     console.log("PASS: /api/contact enforces request origin and field max lengths");
 
+    // 6. Fresh DB has trg_prevent_duplicate_event_registration installed and blocks duplicates at DB trigger level.
+    const installedTriggers = await prisma.$queryRawUnsafe<{ tgname: string }[]>(
+      `SELECT tgname FROM pg_trigger WHERE tgrelid = '"SubmittedTransaction"'::regclass AND NOT tgisinternal`,
+    );
+    assert.ok(installedTriggers.some(t => t.tgname === "trg_prevent_duplicate_event_registration"));
+    const trigDupToken = randomBytes(32).toString("hex");
+    await assert.rejects(
+      prisma.submittedTransaction.create({
+        data: {
+          token: trigDupToken,
+          name: "Duplicate Trigger Bypass Attempt",
+          email: "first@example.invalid",
+          phone: "9876543210",
+          amount: BigInt(800),
+          cart: { [eventId]: { SINGLE: 1 } },
+          accommodation: [],
+          accommodation_price: BigInt(0),
+        },
+      }),
+      /DUPLICATE_REGISTRATION/,
+    );
+    const secondEventId = randomUUID();
+    await prisma.eventItem.create({ data: { id: secondEventId, event_name: "Second Integration Event", event_price: 500 } });
+    const trigDiffToken = randomBytes(32).toString("hex");
+    await prisma.submittedTransaction.create({
+      data: {
+        token: trigDiffToken,
+        name: "Different Event Allowed",
+        email: "first@example.invalid",
+        phone: "9876543210",
+        amount: BigInt(500),
+        cart: { [secondEventId]: { SINGLE: 1 } },
+        accommodation: [],
+        accommodation_price: BigInt(0),
+      },
+    });
+    console.log("PASS: trg_prevent_duplicate_event_registration is installed on fresh Postgres and blocks same-event duplicates while allowing other events");
+
     console.log("All isolated PostgreSQL payment integration checks passed. No live database or API keys were used.");
   } finally { if (prisma) await prisma.$disconnect(); await database.stop(); }
 }
