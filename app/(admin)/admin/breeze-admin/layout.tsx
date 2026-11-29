@@ -13,6 +13,7 @@ import {
   Mail,
   Loader2,
   ShieldCheck,
+  Banknote,
   type LucideIcon,
 } from "lucide-react";
 
@@ -32,6 +33,7 @@ const NAV_GROUPS: NavGroup[] = [
     items: [
       { href: "/admin/breeze-admin", label: "Transactions", icon: LayoutDashboard, exact: true },
       { href: "/admin/breeze-admin/approved", label: "Approved Records", icon: CheckCircle2 },
+      { href: "/admin/breeze-admin/payments", label: "Payment Accounts & Statements", icon: Banknote },
     ],
   },
   {
@@ -85,7 +87,7 @@ export default function AdminLayout({
   };
 
   return (
-    <div className="flex min-h-screen" style={{ background: "#0a0a0a" }}>
+    <div className="flex min-h-screen flex-col md:flex-row" style={{ background: "#0a0a0a" }}>
       {/* Top Progress Loader on page change */}
       {navigatingHref && (
         <div className="fixed top-0 left-0 right-0 z-[999] h-[2px] bg-gradient-to-r from-neutral-500 via-white to-neutral-300 animate-pulse" />
@@ -93,7 +95,7 @@ export default function AdminLayout({
 
       {/* Sidebar */}
       <aside
-        className="w-[240px] flex flex-col shrink-0 sticky top-0 h-screen select-none"
+        className="flex w-full shrink-0 select-none flex-col md:sticky md:top-0 md:h-screen md:w-[240px]"
         style={{ background: "#111111", borderRight: "1px solid #1e1e1e" }}
       >
         {/* Brand */}

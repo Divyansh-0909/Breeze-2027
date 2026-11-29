@@ -61,35 +61,43 @@ export default function TransactionVerify({
   isRejected?: boolean;
 }) {
   const [imageUrl, setImageUrl] = useState<string | null>(null);
+  const [imageError, setImageError] = useState("");
   const [isAccepting, setIsAccepting] = useState(false);
   const [isDenying, setIsDenying] = useState(false);
   const [rejectionReason, setRejectionReason] = useState("");
   const [showRejectionDialog, setShowRejectionDialog] = useState(false);
 
   useEffect(() => {
-    async function loadImage() {
-      if (!transaction.proof) return;
+    setImageUrl(null);
+    setImageError("");
+    const proof = transaction.proof;
+    if (!proof) return;
+
+    let alive = true;
+    let objectUrl: string | undefined;
+    async function loadImage(path: string) {
       try {
         const supabase = createClient();
         const { data, error } = await supabase.storage
           .from("transaction-proofs")
-          .download(transaction.proof);
+          .download(path);
 
-        if (data) {
-          const url = URL.createObjectURL(data);
-          setImageUrl(url);
+        if (error || !data) throw new Error("Receipt could not be loaded.");
+        if (alive) {
+          objectUrl = URL.createObjectURL(data);
+          setImageUrl(objectUrl);
         }
-      } catch (err) {
-        console.error("Error loading proof image:", err);
+      } catch {
+        if (alive) {
+          setImageError("Receipt could not be loaded. Check the bank entry or ask the customer to resend it.");
+        }
       }
     }
 
-    loadImage();
-
+    void loadImage(proof);
     return () => {
-      if (imageUrl) {
-        URL.revokeObjectURL(imageUrl);
-      }
+      alive = false;
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
     };
   }, [transaction.proof]);
 
@@ -155,7 +163,7 @@ export default function TransactionVerify({
     }
   };
 
-  if (transaction.proof && !imageUrl) {
+  if (transaction.proof && !imageUrl && !imageError) {
     return (
       <div className="flex items-center justify-center p-8">
         <p className="text-[13px]" style={{ color: '#555' }}>Loading proof…</p>
@@ -169,7 +177,7 @@ export default function TransactionVerify({
     <div>
       <div className="flex flex-col md:flex-row gap-6">
         {/* Image Section */}
-        {transaction.proof ? (
+        {transaction.proof && imageUrl ? (
           <div className="flex-shrink-0">
             <div
               className="relative w-[220px] h-[220px] rounded-lg overflow-hidden cursor-pointer transition-all duration-150"
@@ -184,7 +192,7 @@ export default function TransactionVerify({
           </div>
         ) : (
           <div className="flex items-center justify-center w-[220px] h-[220px] rounded-lg" style={{ background: '#111', border: '1px solid #1e1e1e' }}>
-            <p className="text-[12px]" style={{ color: '#555' }}>No proof available</p>
+            <p className="px-3 text-center text-[12px]" style={{ color: '#a3a3a3' }}>{imageError || "No receipt submitted. Check the order reference and bank statement."}</p>
           </div>
         )}
 
@@ -193,6 +201,14 @@ export default function TransactionVerify({
           {/* Info card */}
           <div className="rounded-lg p-4 space-y-3" style={{ background: '#111', border: '1px solid #1e1e1e' }}>
             <h3 className="text-[13px] font-semibold" style={{ color: '#e5e5e5' }}>Order Details</h3>
+            {transaction.paymentReference && (
+              <div className="space-y-1 border-b border-neutral-800 pb-3 text-xs text-neutral-300">
+                <p>Order reference <strong className="font-mono">{transaction.paymentReference}</strong></p>
+                <p>Receiving UPI ID {transaction.paymentUpiId}</p>
+                <p>Bank reference {transaction.bankReference || transaction.claimedBankReference || "Not supplied"}</p>
+                {transaction.paymentReviewReason && <p className="text-amber-300">{transaction.paymentReviewReason}</p>}
+              </div>
+            )}
 
             {/* Student details */}
             <div className="pb-3" style={{ borderBottom: '1px solid #1a1a1a' }}>

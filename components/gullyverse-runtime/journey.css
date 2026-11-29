@@ -1,0 +1,319 @@
+html,body,#root{margin:0;width:100%;height:100%;background:#010303}
+.native-journey{position:fixed;inset:0;overflow:hidden;color:#f3efe4;font:14px Arial,sans-serif;background:#010303}
+.native-journey *{box-sizing:border-box}.native-journey button,.native-journey a,.native-journey summary{touch-action:manipulation}.native-journey button{font:inherit;cursor:pointer;background:#174632;color:#f7f3e8;border:1px solid #8caa98;padding:9px 15px;min-height:40px}.native-journey button:disabled{opacity:.45;cursor:default}.native-journey :focus-visible{outline:3px solid #eac853;outline-offset:3px}
+.native-canvas,.native-curtain{position:absolute;inset:0}.native-canvas canvas{display:block;touch-action:none}.native-curtain{background:#010303;pointer-events:none;z-index:2}
+.native-header{position:absolute;z-index:4;top:16px;left:20px;right:20px;display:flex;align-items:center;justify-content:space-between;pointer-events:none;text-shadow:0 1px 3px #000}.native-header a{pointer-events:auto;color:inherit;text-decoration:none;font-weight:700;font-size:20px;letter-spacing:2px}.native-header a span{font-size:13px;color:#d7c9a5}
+.native-controls{position:absolute;z-index:3;left:50%;bottom:24px;transform:translateX(-50%);text-align:center;max-width:90vw;background:#0b1816e8;padding:12px 16px;border:1px solid #456155}.native-controls p{margin:0 0 10px}.native-controls>div{display:flex;gap:8px;justify-content:center}.native-controls small{display:block;margin:9px 0 0;color:#b8cbc1;font-size:12px}
+.native-touch{display:none!important}.native-access{position:absolute;z-index:4;bottom:18px;left:18px;display:flex;align-items:flex-end;gap:8px}.native-access details{background:#0b1816ed;padding:12px;max-width:200px}.native-access summary{cursor:pointer}.native-access nav{display:flex;flex-direction:column;gap:14px;margin-top:18px}.native-access a{color:#f7f3e8}
+.native-loading{position:absolute;z-index:5;left:50%;top:42%;transform:translateX(-50%);background:#0a1b16ec;padding:20px;max-width:90vw;text-align:center}.native-loading p{margin:0 0 12px}
+.native-form{position:absolute;z-index:6;color:#24352b;overflow:hidden}.native-form[hidden]{display:none}.native-form .contact-enquiry-form{height:100%;display:grid;grid-template-rows:auto auto minmax(25px,1fr) auto;gap:4px;padding:8px 10px;background:#e4dfce;border:1px solid #a8ad9c}.native-form .form-heading{display:flex;justify-content:space-between;align-items:center}.native-form .form-heading strong{font-size:14px;font-weight:500}.native-form button.close-form{background:transparent;color:#253e31;border:0;font-size:20px;min-height:22px;padding:0 6px;line-height:1}.native-form .identity-fields{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}.native-form label{display:flex;flex-direction:column;gap:2px;font-size:10px;min-width:0}.native-form input,.native-form textarea{width:100%;border:1px solid #adb6a5;background:#f4f0e4;color:#203429;font:13px Arial;padding:4px 7px;min-height:25px;border-radius:0}.native-form textarea{resize:none;height:100%;min-height:25px}.native-form .message-field{min-height:0}.native-form .form-bottom{display:flex;justify-content:space-between;align-items:center;gap:8px}.native-form .form-status{font-size:10px;line-height:1.2;margin:0;max-width:72%}.native-form .form-status[data-state=error]{color:#8c312a}.native-form button.send-message{font-size:11px;min-height:27px;padding:5px 14px;white-space:nowrap}
+.native-form[data-flat=true]{left:50%!important;top:50%!important;width:min(760px,94vw)!important;height:min(480px,80vh)!important;transform:translate(-50%,-50%);box-shadow:0 0 0 100vmax #010d0deb}.native-form[data-flat=true] .contact-enquiry-form{padding:20px;gap:14px}.native-test-note{position:absolute;z-index:7;bottom:8px;left:50%;transform:translateX(-50%);font-size:11px;text-align:center;max-width:92vw;margin:0;padding:5px 10px;background:#071913ed}
+@media(max-width:699px){.native-header{top:12px;left:12px;right:12px;font-size:12px}.native-header a{font-size:17px}.native-controls{bottom:85px;min-width:260px;padding:10px 12px}.native-controls small{font-size:11px}.native-touch{display:flex!important;flex-direction:column;align-items:center;margin-top:10px;gap:6px}.native-touch>div{display:flex;gap:6px}.native-touch button{width:44px;height:44px;padding:0;font-size:20px;touch-action:none}.native-access{left:10px;right:10px;bottom:16px;justify-content:space-between;font-size:12px}.native-access details{max-width:180px}.native-form:not([data-flat=true]){left:10px!important;right:10px;top:38%!important;bottom:36px;width:auto!important;height:auto!important}.native-form .contact-enquiry-form{gap:10px;padding:14px;grid-template-rows:auto auto minmax(60px,1fr) auto}.native-form .identity-fields{grid-template-columns:1fr 1fr;gap:10px}.native-form .identity-fields label:last-child{grid-column:1/-1}.native-form label{font-size:12px}.native-form input,.native-form textarea{font-size:16px;min-height:38px;padding:7px}.native-form .form-heading strong{font-size:17px}.native-form .form-status{font-size:11px}.native-form button.send-message{min-height:40px;font-size:12px}.native-form button.close-form{min-height:34px;font-size:26px}.native-test-note{bottom:6px;font-size:10px;width:95%;padding:2px}.native-form[data-flat=true]{height:80vh!important}}
+@media(prefers-reduced-motion:reduce){.native-journey *{scroll-behavior:auto}}
+
+@media(max-width:699px){.native-journey:has(.native-form:not([hidden])) .native-canvas{height:38%;bottom:auto}}
+
+.gate-controls .gate-toolbar {
+  align-items: center;
+  gap: 12px;
+}
+.gate-controls .gate-toolbar p { margin: 0; }
+.native-journey:has(.cypher-contact-form[data-flat="true"]:not([hidden])) {
+  --contact-footer: max(24px, calc(env(safe-area-inset-bottom, 0px) + 20px));
+  --contact-viewport-bottom: calc(100% - var(--contact-view-height, 100dvh) - var(--contact-view-top, 0px));
+}
+.native-journey:has(.cypher-contact-form[data-flat="true"]:not([hidden])) .native-canvas {
+  top: var(--contact-view-top, 0px);
+  bottom: auto;
+  height: var(--contact-view-height, 100dvh);
+}
+.native-journey .cypher-contact-form[data-flat="true"] {
+  --contact-opening: var(--contact-opening-top, 34dvh);
+  top: calc(var(--contact-view-top, 0px) + var(--contact-opening)) !important;
+  width: min(var(--contact-sheet-max-width, 540px), calc(100% - 20px)) !important;
+  height: clamp(48px, calc(var(--contact-view-height, 100dvh) - var(--contact-opening) - var(--contact-footer)),
+    var(--contact-sheet-max-height, 268px)) !important;
+  transform: translateX(-50%);
+  box-shadow: 0 5px 20px #0008;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.native-journey:has(.cypher-contact-form[data-flat="true"]:not([hidden])) .cypher-contact-note {
+  bottom: calc(var(--contact-viewport-bottom) + max(4px, env(safe-area-inset-bottom, 0px)));
+}
+.native-journey .cypher-contact-form[data-flat="true"] .contact-enquiry-form {
+  min-height: 100%;
+  height: auto;
+  grid-template-rows: auto auto minmax(50px, 1fr) auto;
+  padding: 8px 10px;
+  gap: 6px;
+}
+.cypher-contact-form[data-flat="true"] .identity-fields {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+.cypher-contact-form[data-flat="true"] label {
+  font-size: 11px;
+}
+.cypher-contact-form[data-flat="true"] input,
+.cypher-contact-form[data-flat="true"] textarea {
+  font-size: 16px;
+  min-height: 34px;
+  padding: 5px 7px;
+}
+.cypher-contact-form[data-flat="true"] .form-heading strong { font-size: 16px; }
+.cypher-contact-form[data-flat="true"] button.close-form { min-height: 32px; min-width: 36px; }
+.cypher-contact-form[data-flat="true"] button.send-message { min-height: 38px; }
+.cypher-contact-fallback-heading {
+  position: absolute;
+  inset: 28% 12px auto;
+  margin: 0;
+  transform: translateY(-50%);
+  text-align: center;
+  font-size: clamp(20px, 5vw, 42px);
+  pointer-events: none;
+  text-shadow: 0 1px 5px #000;
+}
+.native-canvas[data-contact-placement="sheet"] .cypher-contact-fallback-heading { top: 18%; }
+.cypher-events-dialog {
+  position: absolute;
+  z-index: 6;
+  left: 50%;
+  bottom: max(12px, env(safe-area-inset-bottom, 0px));
+  transform: translateX(-50%);
+  width: min(600px, calc(100% - 24px));
+  max-height: min(34dvh, 260px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 9px 12px;
+  background: #101c17f5;
+  border: 1px solid #617a6b;
+}
+.cypher-events-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.cypher-events-toolbar h2 {
+  margin: 0;
+  font-size: 17px;
+}
+.native-journey .cypher-events-toolbar button {
+  min-height: 32px;
+  padding: 4px 10px;
+}
+.cypher-event-links {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+  margin: 5px 0;
+  padding: 0;
+  list-style: none;
+}
+.native-journey .cypher-event-links button {
+  width: 100%;
+  min-height: 31px;
+  padding: 4px 7px;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.cypher-events-dialog p {
+  margin: 6px 0;
+}
+.cypher-event-description {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.cypher-events-dialog a { color: #ece1bd; }
+.cypher-team-dialog {
+  position: absolute;
+  z-index: 6;
+  left: 50%;
+  bottom: max(12px, env(safe-area-inset-bottom, 0px));
+  transform: translateX(-50%);
+  width: min(360px, calc(100% - 24px));
+  padding: 8px 10px 10px;
+  background: #101c17f5;
+  border: 1px solid #617a6b;
+}
+.cypher-team-header, .cypher-team-navigation, .cypher-team-retry {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.cypher-team-header h2 {
+  margin: 0;
+  font-size: 16px;
+}
+.cypher-team-navigation { margin-top: 6px; }
+.native-journey .cypher-team-dialog button {
+  min-width: 44px;
+  min-height: 36px;
+  padding: 4px 12px;
+}
+.native-journey .cypher-team-navigation button { font-size: 22px; line-height: 1; }
+.cypher-team-dialog p { margin: 5px 0 0; }
+.cypher-aftermovie-controls {
+  position: absolute;
+  z-index: 6;
+  left: 50%;
+  bottom: max(12px, env(safe-area-inset-bottom, 0px));
+  transform: translateX(-50%);
+  width: min(360px, calc(100% - 24px));
+  padding: 8px 10px 10px;
+  background: #101c17f5;
+  border: 1px solid #617a6b;
+}
+.cypher-aftermovie-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+.cypher-aftermovie-title h2 {
+  margin: 0;
+  font-size: 16px;
+}
+.native-journey .cypher-aftermovie-controls button {
+  min-height: 36px;
+  padding: 4px 12px;
+}
+.cypher-aftermovie-controls p { margin: 6px 0; }
+.cypher-aftermovie-error { margin: 8px 0 0; }
+.cypher-aftermovie-error a { color: #ece1bd; }
+.cypher-accommodation-controls {
+  position: absolute;
+  z-index: 6;
+  left: 50%;
+  bottom: max(14px, env(safe-area-inset-bottom, 0px));
+  transform: translateX(-50%);
+}
+.native-journey .cypher-accommodation-controls button { min-height: 44px; white-space: nowrap; }
+.cypher-accommodation-status h2 { margin: 16px 0 4px; font-size: 20px; font-weight: 600; }
+.native-loading .cypher-accommodation-status p { margin-bottom: 16px; font-size: 16px; }
+@media (orientation: landscape) and (max-height: 519px) {
+  .native-journey:has(.cypher-contact-form[data-flat="true"]:not([hidden])) {
+    --contact-sheet-max-width: 480px;
+    --contact-sheet-max-height: 220px;
+  }
+}
+@media (max-width: 535px) {
+  .cypher-contact-form[data-flat="true"] .identity-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .cypher-contact-form[data-flat="true"] .identity-fields label:last-child { grid-column: 1 / -1; }
+}
+@media (max-width: 699px) {
+  .native-controls.gate-controls {
+    bottom: max(14px, env(safe-area-inset-bottom));
+    min-width: 0;
+    max-width: calc(100vw - 24px);
+  }
+  .gate-controls small { display: none; }
+  .gate-controls .gate-toolbar { flex-wrap: wrap; white-space: nowrap; }
+  .gate-controls .native-touch,
+  .gate-controls .native-touch > div {
+    flex-direction: row;
+    justify-content: center;
+  }
+}
+
+/* Aerial cypher map: markers are positioned by the canvas every frame. */
+.cypher-map { position: absolute; inset: 0; z-index: 3; pointer-events: none; color: #f4f0e2; }
+.cypher-map-header { position: absolute; top: max(52px, calc(env(safe-area-inset-top) + 44px)); left: 20px; right: 20px; text-shadow: 0 2px 12px #000; }
+.cypher-map-header p { margin: 0 0 4px; font-size: 10px; letter-spacing: .2em; color: #dfc995; }
+.cypher-map-header h2 { margin: 0; font-size: clamp(20px, 2.4vw, 30px); font-weight: 700; letter-spacing: -.02em; }
+.cypher-map-markers { position: absolute; inset: 0; opacity: 0; }
+.cypher-map-markers svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.cypher-map-markers line { stroke: #ead9af; stroke-opacity: .65; stroke-width: 1; }
+.cypher-map-dot { position: absolute; left: -4px; top: -4px; width: 8px; height: 8px; border-radius: 50%; border: 1px solid #fff0c7; background: #c4a76c; box-shadow: 0 0 0 3px #15171990; }
+.cypher-map-dot[data-kind="place"] { background: #7f9e8e; }
+.cypher-map-dot[data-kind="here"] { left: -6px; top: -6px; width: 12px; height: 12px; background: #4fd1a5; border-color: #e9fff6; animation: cypher-map-pulse 1.6s ease-in-out infinite; }
+.cypher-map .cypher-map-stop, .cypher-map-here { position: absolute; top: 0; left: 0; white-space: nowrap; box-shadow: 0 2px 12px #0008; }
+.cypher-map .cypher-map-stop { pointer-events: auto; min-height: 44px; padding: 10px 14px; border: 1px solid #decc9980; border-radius: 0; background: #1d211bee; color: #f7f1df; font-size: 13px; cursor: pointer; }
+.cypher-map .cypher-map-stop[data-kind="place"] { background: #142520ee; border-color: #7fae9a80; }
+.cypher-map .cypher-map-stop:hover, .cypher-map .cypher-map-stop:focus-visible { background: #e0c78f; color: #151914; outline: 2px solid #fff3cf; outline-offset: 2px; }
+.cypher-map .cypher-map-stop:disabled { cursor: default; }
+.cypher-map-here { padding: 4px 8px; font-size: 11px; background: #0d2a21e0; color: #d6fff0; border: 1px solid #4fd1a580; }
+.cypher-map-hint { position: absolute; left: 0; right: 0; bottom: 96px; margin: 0; padding: 0 12px; text-align: center; font-size: 12px; letter-spacing: .04em; text-shadow: 0 2px 8px #000; }
+@keyframes cypher-map-pulse { 50% { box-shadow: 0 0 0 7px #4fd1a533; } }
+@media (prefers-reduced-motion: reduce) { .cypher-map-dot[data-kind="here"] { animation: none; } }
+/* Small screens keep the hint for screen readers only; the toolbar already shows Close map. */
+@media (max-width: 699px), (max-height: 519px) {
+  .cypher-map .cypher-map-stop { min-height: 40px; padding: 8px 10px; font-size: 12px; }
+  .cypher-map-hint { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+}
+@media (max-width: 699px) {
+  .cypher-map-header { top: max(46px, calc(env(safe-area-inset-top) + 40px)); left: 12px; right: 12px; }
+}
+@media (max-height: 519px) {
+  .cypher-map-header { top: auto; bottom: auto; left: auto; right: 20px; top: 16px; text-align: right; }
+  .cypher-map-header h2 { font-size: 16px; }
+}
+
+/* Walking UI (23 Nov 2026): reference-style controls bottom-left; keys and place names are kbd chips
+   with a dark grey fill and a light white outline (after ui.shadcn.com/docs/components/kbd). */
+.native-journey kbd, .gully-chip {
+  display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box;
+  min-width: 30px; height: 30px; padding: 0 8px; border-radius: 7px;
+  background: rgba(38, 40, 43, 0.88); border: 1.5px solid rgba(255, 255, 255, 0.78);
+  color: #f5f5f3; font: 700 14px/1 ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  letter-spacing: 0; box-shadow: inset 0 -2px 0 rgba(255, 255, 255, 0.1), 0 2px 8px rgba(0, 0, 0, 0.35);
+}
+.native-journey kbd { text-transform: uppercase; }
+.gully-chip { height: auto; min-height: 30px; padding: 6px 12px; font-size: 12px; font-weight: 600; letter-spacing: 0.22em; text-transform: uppercase; }
+.gully-location { position: absolute; z-index: 4; top: 54px; left: 20px; margin: 0; pointer-events: none; }
+.gully-controls {
+  position: absolute; z-index: 4; left: 20px; bottom: 22px; padding: 14px 18px 12px 14px; border-radius: 10px;
+  background: linear-gradient(to top right, rgba(6, 8, 9, 0.62), rgba(6, 8, 9, 0.18)); text-shadow: 0 1px 3px #000;
+}
+.gully-controls-title { margin: 0 0 10px 2px; color: rgba(236, 238, 240, 0.62); font-size: 12px; letter-spacing: 0.32em; text-transform: uppercase; }
+.gully-controls ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 9px; }
+.gully-controls li { display: flex; align-items: center; gap: 12px; }
+.gully-keys { display: inline-flex; gap: 6px; }
+.gully-label { color: #eceae5; font-size: 13px; font-weight: 500; letter-spacing: 0.3em; text-transform: uppercase; }
+.native-journey .gully-controls button {
+  display: inline-flex; align-items: center; gap: 12px; min-height: 34px; padding: 0; margin: 0;
+  background: transparent; border: 0; color: inherit; cursor: pointer; text-align: left;
+}
+.native-journey .gully-controls button:hover kbd, .native-journey .gully-controls button:focus-visible kbd {
+  background: #f5f5f3; color: #16181a; border-color: #fff;
+}
+.native-journey .gully-controls button[aria-pressed="false"] .gully-label { color: rgba(236, 234, 229, 0.55); }
+.gully-controls .cypher-aftermovie-error { margin: 10px 0 0; max-width: 260px; font-size: 12px; }
+.native-touch.gully-touch { position: absolute; z-index: 4; right: 16px; bottom: 24px; }
+.native-touch.gully-touch button {
+  background: rgba(38, 40, 43, 0.88); border: 1.5px solid rgba(255, 255, 255, 0.78); border-radius: 9px; color: #f5f5f3;
+}
+@media (max-width: 699px), (pointer: coarse) {
+  .gully-keyboard-only { display: none !important; }
+  .native-touch.gully-touch { display: flex !important; flex-direction: column; align-items: center; gap: 6px; }
+  .native-touch.gully-touch > div { display: flex; gap: 6px; }
+  .native-touch.gully-touch button { width: 48px; height: 48px; padding: 0; font-size: 20px; touch-action: none; }
+}
+@media (max-width: 699px) {
+  .gully-location { top: 44px; left: 12px; }
+  .gully-controls { left: 10px; bottom: 16px; padding: 10px 12px 8px 10px; }
+  .gully-controls-title { margin-bottom: 7px; font-size: 10px; }
+  .gully-controls ul { gap: 6px; }
+  .gully-label { font-size: 11px; letter-spacing: 0.22em; }
+  .native-journey kbd { min-width: 26px; height: 26px; font-size: 12px; }
+}
+
+/* Map in the same style: place names are kbd chips. */
+.cypher-map-header p { color: rgba(236, 238, 240, 0.62); font-size: 12px; letter-spacing: 0.32em; text-transform: uppercase; }
+.cypher-map-header h2 { font-size: clamp(16px, 1.8vw, 22px); font-weight: 600; letter-spacing: 0.24em; text-transform: uppercase; }
+.cypher-map .cypher-map-stop, .cypher-map-here {
+  border-radius: 8px; background: rgba(38, 40, 43, 0.92); border: 1.5px solid rgba(255, 255, 255, 0.78);
+  color: #f5f5f3; font-weight: 600; letter-spacing: 0.2em; text-transform: uppercase; box-shadow: inset 0 -2px 0 rgba(255, 255, 255, 0.1), 0 2px 12px #0009;
+}
+.cypher-map .cypher-map-stop { min-height: 40px; padding: 9px 14px; font-size: 12px; }
+.cypher-map .cypher-map-stop[data-kind="place"] { background: rgba(38, 40, 43, 0.92); border-color: rgba(255, 255, 255, 0.5); color: #d9dbdc; }
+.cypher-map .cypher-map-stop:hover, .cypher-map .cypher-map-stop:focus-visible { background: #f5f5f3; color: #16181a; border-color: #fff; outline: none; }
+.cypher-map-here { padding: 5px 10px; font-size: 10px; border-color: #4fd1a5; color: #d6fff0; }
+.cypher-map-markers line { stroke: rgba(255, 255, 255, 0.55); }
+.cypher-map-hint { letter-spacing: 0.18em; text-transform: uppercase; font-size: 11px; color: #e8e8e4; }
+.cypher-map-hint kbd { min-width: 24px; height: 24px; padding: 0 6px; font-size: 11px; margin: 0 2px; vertical-align: middle; }
+@media (max-width: 699px) { .cypher-map .cypher-map-stop { min-height: 36px; padding: 7px 10px; font-size: 10px; letter-spacing: 0.14em; } }
+.native-journey .gully-location .gully-streaming { margin-left: 8px; font-weight: 500; opacity: .8; }

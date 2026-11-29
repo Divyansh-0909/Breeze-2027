@@ -15,6 +15,7 @@ export default function ClientLayout({
 }>) {
   const pathname = usePathname();
   const isHomepage = pathname === "/";
+  const isPaymentRoute = pathname === "/checkout" || pathname === "/thank-you" || pathname.startsWith("/payments/");
 
   // Determine the next page based on current route
   const getNextPage = () => {
@@ -28,6 +29,9 @@ export default function ClientLayout({
 
   const nextPage = getNextPage();
 
+  // The home page renders the walkable gully and cypher itself, full screen.
+  if (pathname === "/") return <>{children}</>;
+
   return (
     <div
       className="min-h-screen w-full text-white overflow-x-hidden"
@@ -37,13 +41,11 @@ export default function ClientLayout({
           : "linear-gradient(90deg, #3D025ABD 0%, transparent 50%, #3D025ABD 100%), black",
       }}
     >
-      {/* the homepage is the 3D entry gate — a full-bleed scene with its own
-          "click to continue" affordance; the navbar would break the illusion */}
-      {!isHomepage && <Navbar />}
+      <Navbar />
 
       <main className="w-full">{children}</main>
 
-      {!pathname.startsWith("/team") && <Footer nextPage={nextPage} />}
+      {!pathname.startsWith("/team") && !isPaymentRoute && <Footer nextPage={nextPage} />}
     </div>
   );
 }
