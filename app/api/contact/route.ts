@@ -1,17 +1,19 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireBreezeAdmin } from "@/lib/auth";
+import { checkOrigin, PaymentError } from "@/lib/payments/http";
 import * as z from "zod";
 
 const contactSchema = z.object({
-    name: z.string().min(2),
-    email: z.string().email(),
-    phone: z.string().min(10),
-    message: z.string().min(10),
+    name: z.string().trim().min(2).max(100),
+    email: z.string().trim().email().max(254),
+    phone: z.string().trim().min(10).max(24),
+    message: z.string().trim().min(10).max(5000),
 });
 
 export async function POST(req: NextRequest) {
     try {
+        checkOrigin(req);
         const body = await req.json();
         const validatedData = contactSchema.parse(body);
 
@@ -29,6 +31,13 @@ export async function POST(req: NextRequest) {
             { status: 200 }
         );
     } catch (error) {
+        if (error instanceof PaymentError) {
+            return NextResponse.json(
+                { success: false, error: error.message },
+                { status: error.status }
+            );
+        }
+
         console.error("Contact API Error:", error);
 
         if (error instanceof z.ZodError) {
