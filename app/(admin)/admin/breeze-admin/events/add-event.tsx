@@ -2,10 +2,17 @@
 import {
   Dialog,
   DialogContent,
-  DialogHeader,
   DialogTitle,
-  DialogTrigger,
 } from "@/components/ui/dialog";
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetFooter,
+  SheetHeader,
+  SheetTitle,
+  SheetTrigger,
+} from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -131,8 +138,8 @@ export default function AddEvent({ clubs }: { clubs: Club[] }) {
 
   return (
     <>
-      <Dialog open={open} onOpenChange={(v) => { setOpen(v); if (!v) resetForm(); }}>
-        <DialogTrigger asChild>
+      <Sheet open={open} onOpenChange={(v) => { setOpen(v); if (!v) resetForm(); }}>
+        <SheetTrigger asChild>
           <button
             className="admin-squircle-sm flex items-center gap-1.5 px-3 py-[6px] text-[13px] font-medium transition-colors duration-100 cursor-pointer"
             style={{ background: '#e5e5e5', color: '#0a0a0a' }}
@@ -142,24 +149,32 @@ export default function AddEvent({ clubs }: { clubs: Club[] }) {
             <Plus size={14} strokeWidth={2} />
             Create Event
           </button>
-        </DialogTrigger>
-        <DialogContent className="sm:max-w-[520px] max-h-[90vh] overflow-y-auto p-0 gap-0" style={{ background: '#141414', border: '1px solid #1e1e1e', color: '#e5e5e5' }}>
-          <DialogHeader className="px-5 py-4" style={{ borderBottom: '1px solid #1e1e1e' }}>
-            <DialogTitle className="text-[15px] font-semibold tracking-[-0.01em]" style={{ color: '#e5e5e5' }}>Create Event</DialogTitle>
-            <p className="text-[12px] mt-1" style={{ color: '#666' }}>Create an event for any club (Admin)</p>
-          </DialogHeader>
+        </SheetTrigger>
+        <SheetContent
+          side="right"
+          className="admin-squircle-sheet-right flex w-full flex-col gap-0 border-l border-[#1e1e1e] bg-[#141414] p-0 text-[#e5e5e5] sm:max-w-[540px]"
+        >
+          <SheetHeader
+            className="px-5 py-4 pr-12"
+            style={{ borderBottom: '1px solid #1e1e1e' }}
+          >
+            <SheetTitle className="text-[15px] font-semibold tracking-[-0.01em]" style={{ color: '#e5e5e5' }}>
+              Create Event
+            </SheetTitle>
+            <SheetDescription className="text-[12px]" style={{ color: '#666' }}>
+              Create an event for any club (Admin)
+            </SheetDescription>
+          </SheetHeader>
 
-          {error && (
-            <div className="mx-5 mt-4">
-              <Alert variant="destructive">
-                <AlertCircle />
-                <AlertTitle>Could not create event</AlertTitle>
-                <AlertDescription>{error}</AlertDescription>
-              </Alert>
-            </div>
-          )}
-
-          <form action={handleSubmit} className="p-5 space-y-4">
+          <form action={handleSubmit} className="flex min-h-0 flex-1 flex-col">
+            <div className="flex-1 space-y-4 overflow-y-auto overflow-x-hidden p-5">
+              {error && (
+                <Alert variant="destructive">
+                  <AlertCircle />
+                  <AlertTitle>Could not create event</AlertTitle>
+                  <AlertDescription>{error}</AlertDescription>
+                </Alert>
+              )}
             <div className="space-y-1.5">
               <label className="text-[12px] font-medium" style={{ color: '#aaa' }}>Organizing Club <span style={{ color: '#f87171' }}>*</span></label>
               <Select value={selectedClub} onValueChange={setSelectedClub} disabled={isSubmitting}>
@@ -346,8 +361,15 @@ export default function AddEvent({ clubs }: { clubs: Club[] }) {
                 </button>
               )}
             </div>
+            </div>
 
-            <div className="flex gap-2 pt-2" style={{ borderTop: '1px solid #1e1e1e' }}>
+            <SheetFooter
+              className="flex-row gap-2 px-5 py-3.5"
+              style={{
+                background: 'rgba(15, 15, 15, 0.7)',
+                borderTop: '1px solid #1e1e1e',
+              }}
+            >
               <Button
                 type="button"
                 onClick={() => setOpen(false)}
@@ -377,10 +399,10 @@ export default function AddEvent({ clubs }: { clubs: Club[] }) {
                   "Create Event"
                 )}
               </Button>
-            </div>
+            </SheetFooter>
           </form>
-        </DialogContent>
-      </Dialog>
+        </SheetContent>
+      </Sheet>
 
       {/* Poster Preview Modal */}
       {showPosterPreview && posterPreviewUrl && (
