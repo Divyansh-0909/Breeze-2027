@@ -19,9 +19,9 @@ import {
 } from "@/components/ui/select";
 import { Roles } from "@prisma/client";
 import { addUser, deleteUser } from "./actions";
-import { AlertCircle, CheckCircle2, Plus, Trash2, X } from "lucide-react";
+import { Plus, Trash2 } from "lucide-react";
 import { mergeClubs } from "@/lib/clubs";
-import { Alert, AlertAction, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { FloatingAlertStack, FloatingStatusAlert } from "@/components/breeze-admin/AdminStatusStates";
 
 const ALL_CLUBS = mergeClubs();
 
@@ -200,16 +200,15 @@ export default function UsersPage() {
 
       {/* Stats */}
       {statusAlert && (
-        <Alert variant={statusAlert.variant} className="mb-4">
-          {statusAlert.variant === "success" ? <CheckCircle2 /> : <AlertCircle />}
-          <AlertTitle>{statusAlert.title}</AlertTitle>
-          <AlertDescription>{statusAlert.message}</AlertDescription>
-          <AlertAction>
-            <button type="button" aria-label="Dismiss update" onClick={() => setStatusAlert(null)} className="admin-squircle-xs p-1 opacity-75 hover:opacity-100">
-              <X className="h-3.5 w-3.5" />
-            </button>
-          </AlertAction>
-        </Alert>
+        <FloatingAlertStack>
+          <FloatingStatusAlert
+            variant={statusAlert.variant}
+            title={statusAlert.title}
+            message={statusAlert.message}
+            dismissLabel="Dismiss update"
+            onDismiss={() => setStatusAlert(null)}
+          />
+        </FloatingAlertStack>
       )}
       <div className="admin-squircle-card flex items-center gap-6 mb-6 px-4 py-3" style={{ background: '#141414', border: '1px solid #1e1e1e' }}>
         <div>

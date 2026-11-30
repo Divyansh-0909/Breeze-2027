@@ -6,15 +6,17 @@ import {
   AlertCircle,
   AlertTriangle,
   Building2,
-  CheckCircle2,
   Info,
   Mail,
   PanelRightOpen,
   Plus,
   RefreshCw,
-  X,
 } from "lucide-react";
 import type { ColumnMap } from "@/lib/payments/statements";
+import {
+  FloatingAlertStack,
+  FloatingStatusAlert,
+} from "@/components/breeze-admin/AdminStatusStates";
 import {
   Alert,
   AlertAction,
@@ -733,57 +735,29 @@ export default function PaymentsDashboard({
   const selectedOrder =
     orders.find((order) => order.token === selectedOrderToken) ?? null;
 
-  const hasOpenOverlay =
-    accountsSheetOpen ||
-    Boolean(selectedOrder) ||
-    addAccountOpen ||
-    Boolean(verifyNotesTarget);
-
   function renderStatusAlerts() {
     if (!error && !notice) return null;
     return (
-      <div className="space-y-2">
+      <FloatingAlertStack>
         {error && (
-          <Alert variant="destructive" className="shadow-xl">
-            <AlertCircle />
-            <AlertTitle>Action failed</AlertTitle>
-            <AlertDescription>{error}</AlertDescription>
-            <AlertAction>
-              <button
-                type="button"
-                aria-label="Dismiss error"
-                onClick={() => setError("")}
-                className="admin-squircle-xs p-1 text-red-300/80 transition-colors hover:bg-red-500/15 hover:text-red-200"
-              >
-                <X className="h-3.5 w-3.5" />
-              </button>
-            </AlertAction>
-          </Alert>
+          <FloatingStatusAlert
+            variant="destructive"
+            title="Action failed"
+            message={error}
+            dismissLabel="Dismiss error"
+            onDismiss={() => setError("")}
+          />
         )}
         {notice && (
-          <Alert variant={notice.variant} className="shadow-xl">
-            {notice.variant === "success" ? (
-              <CheckCircle2 />
-            ) : notice.variant === "warning" ? (
-              <AlertTriangle />
-            ) : (
-              <Info />
-            )}
-            <AlertTitle>{notice.title}</AlertTitle>
-            <AlertDescription>{notice.message}</AlertDescription>
-            <AlertAction>
-              <button
-                type="button"
-                aria-label="Dismiss update"
-                onClick={() => setNotice(null)}
-                className="admin-squircle-xs p-1 opacity-75 transition-colors hover:bg-white/10 hover:opacity-100"
-              >
-                <X className="h-3.5 w-3.5" />
-              </button>
-            </AlertAction>
-          </Alert>
+          <FloatingStatusAlert
+            variant={notice.variant}
+            title={notice.title}
+            message={notice.message}
+            dismissLabel="Dismiss update"
+            onDismiss={() => setNotice(null)}
+          />
         )}
-      </div>
+      </FloatingAlertStack>
     );
   }
 
@@ -1382,6 +1356,7 @@ export default function PaymentsDashboard({
 
   return (
     <div className="mx-auto w-full max-w-[1400px] px-4 py-6 text-[#e5e5e5] sm:px-8">
+      {renderStatusAlerts()}
       <fieldset disabled={!loaded} className="min-w-0 space-y-5">
         {/* Header — styled to match Transactions & Approved Records */}
         <div className="flex flex-wrap items-center justify-between gap-4">
@@ -1480,13 +1455,6 @@ export default function PaymentsDashboard({
               </Link>
             </AlertAction>
           </Alert>
-        )}
-
-        {/* Sticky status & error alerts */}
-        {!hasOpenOverlay && (error || notice) && (
-          <div className="sticky top-3 z-30">
-            {renderStatusAlerts()}
-          </div>
         )}
 
         {/* Bento Grid: Left = Full-height scrollable Payment queue, Right = Receiving accounts (collapsed) + Import statement (full inline) */}
@@ -1896,7 +1864,6 @@ export default function PaymentsDashboard({
           </SheetHeader>
 
           <div className="flex-1 space-y-3 overflow-y-auto overflow-x-hidden p-5">
-            {renderStatusAlerts()}
             {accounts.length === 0 ? (
               <div
                 className="admin-squircle-card border p-5 text-center"
@@ -1973,8 +1940,6 @@ export default function PaymentsDashboard({
               </SheetHeader>
 
               <div className="flex-1 space-y-4 overflow-y-auto overflow-x-hidden p-5">
-                {renderStatusAlerts()}
-
                 {/* Customer & payment summary */}
                 <div
                   className="admin-squircle-card space-y-2.5 border p-4 text-[12px]"

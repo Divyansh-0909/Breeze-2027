@@ -78,7 +78,125 @@ export function mapStatementRows(grid: Pick<StatementGrid, "headers" | "rows">, 
   return { rows, errors, ignored };
 }
 
+export class MinimalDOMMatrix {
+  a = 1; b = 0; c = 0; d = 1; e = 0; f = 0;
+  m31 = 0; m32 = 0; m33 = 1; m34 = 0;
+  m13 = 0; m14 = 0; m23 = 0; m24 = 0;
+  m43 = 0; m44 = 1;
+  is2D = true;
+
+  constructor(init?: number[] | Partial<MinimalDOMMatrix>) {
+    if (!init) return;
+    if (Array.isArray(init)) {
+      if (init.length === 6) {
+        [this.a, this.b, this.c, this.d, this.e, this.f] = init;
+      } else if (init.length === 16) {
+        this.a = init[0]; this.b = init[1]; this.m13 = init[2]; this.m14 = init[3];
+        this.c = init[4]; this.d = init[5]; this.m23 = init[6]; this.m24 = init[7];
+        this.m31 = init[8]; this.m32 = init[9]; this.m33 = init[10]; this.m34 = init[11];
+        this.e = init[12]; this.f = init[13]; this.m43 = init[14]; this.m44 = init[15];
+        this.is2D = init[2] === 0 && init[3] === 0 && init[6] === 0 && init[7] === 0 && init[8] === 0 && init[9] === 0 && init[10] === 1 && init[11] === 0 && init[14] === 0 && init[15] === 1;
+      }
+      return;
+    }
+    this.a = init.a ?? init.m11 ?? 1;
+    this.b = init.b ?? init.m12 ?? 0;
+    this.c = init.c ?? init.m21 ?? 0;
+    this.d = init.d ?? init.m22 ?? 1;
+    this.e = init.e ?? init.m41 ?? 0;
+    this.f = init.f ?? init.m42 ?? 0;
+  }
+
+  get m11() { return this.a; } set m11(v: number) { this.a = v; }
+  get m12() { return this.b; } set m12(v: number) { this.b = v; }
+  get m21() { return this.c; } set m21(v: number) { this.c = v; }
+  get m22() { return this.d; } set m22(v: number) { this.d = v; }
+  get m41() { return this.e; } set m41(v: number) { this.e = v; }
+  get m42() { return this.f; } set m42(v: number) { this.f = v; }
+  get isIdentity() { return this.a === 1 && this.b === 0 && this.c === 0 && this.d === 1 && this.e === 0 && this.f === 0 && this.is2D; }
+
+  static fromMatrix(other?: number[] | Partial<MinimalDOMMatrix>) { return new MinimalDOMMatrix(other); }
+
+  multiplySelf(other?: number[] | Partial<MinimalDOMMatrix>) {
+    const m = new MinimalDOMMatrix(other);
+    const { a, b, c, d, e, f } = this;
+    this.a = a * m.a + c * m.b;
+    this.b = b * m.a + d * m.b;
+    this.c = a * m.c + c * m.d;
+    this.d = b * m.c + d * m.d;
+    this.e = a * m.e + c * m.f + e;
+    this.f = b * m.e + d * m.f + f;
+    return this;
+  }
+
+  preMultiplySelf(other?: number[] | Partial<MinimalDOMMatrix>) {
+    const m = new MinimalDOMMatrix(other);
+    const { a, b, c, d, e, f } = this;
+    this.a = m.a * a + m.c * b;
+    this.b = m.b * a + m.d * b;
+    this.c = m.a * c + m.c * d;
+    this.d = m.b * c + m.d * d;
+    this.e = m.a * e + m.c * f + m.e;
+    this.f = m.b * e + m.d * f + m.f;
+    return this;
+  }
+
+  multiply(other?: number[] | Partial<MinimalDOMMatrix>) { return new MinimalDOMMatrix(this).multiplySelf(other); }
+  translateSelf(tx = 0, ty = 0) { return this.multiplySelf([1, 0, 0, 1, tx, ty]); }
+  translate(tx = 0, ty = 0) { return new MinimalDOMMatrix(this).translateSelf(tx, ty); }
+  scaleSelf(sx = 1, sy = sx) { return this.multiplySelf([sx, 0, 0, sy, 0, 0]); }
+  scale(sx = 1, sy = sx) { return new MinimalDOMMatrix(this).scaleSelf(sx, sy); }
+  rotateSelf(angle = 0) {
+    const rad = (angle * Math.PI) / 180, cos = Math.cos(rad), sin = Math.sin(rad);
+    return this.multiplySelf([cos, sin, -sin, cos, 0, 0]);
+  }
+  rotate(angle = 0) { return new MinimalDOMMatrix(this).rotateSelf(angle); }
+
+  invertSelf() {
+    const det = this.a * this.d - this.b * this.c;
+    if (!det) {
+      this.a = this.b = this.c = this.d = this.e = this.f = Number.NaN;
+      return this;
+    }
+    const { a, b, c, d, e, f } = this;
+    this.a = d / det;
+    this.b = -b / det;
+    this.c = -c / det;
+    this.d = a / det;
+    this.e = (c * f - d * e) / det;
+    this.f = (b * e - a * f) / det;
+    return this;
+  }
+
+  inverse() { return new MinimalDOMMatrix(this).invertSelf(); }
+  transformPoint(point?: { x?: number; y?: number; z?: number; w?: number }) {
+    const x = point?.x ?? 0, y = point?.y ?? 0;
+    return { x: this.a * x + this.c * y + this.e, y: this.b * x + this.d * y + this.f, z: point?.z ?? 0, w: point?.w ?? 1 };
+  }
+  toFloat32Array() { return new Float32Array([this.a, this.b, 0, 0, this.c, this.d, 0, 0, 0, 0, 1, 0, this.e, this.f, 0, 1]); }
+  toFloat64Array() { return new Float64Array([this.a, this.b, 0, 0, this.c, this.d, 0, 0, 0, 0, 1, 0, this.e, this.f, 0, 1]); }
+}
+
+/** Ensures DOMMatrix/Canvas globals exist in Node/serverless environments before importing pdf-parse/pdfjs-dist. */
+export async function ensurePdfRuntimeGlobals() {
+  const g = globalThis as Record<string, unknown>;
+  if (typeof g.DOMMatrix !== "function" || typeof g.ImageData !== "function" || typeof g.Path2D !== "function") {
+    try {
+      const canvas = await import("@napi-rs/canvas");
+      if (typeof g.DOMMatrix !== "function" && canvas.DOMMatrix) g.DOMMatrix = canvas.DOMMatrix;
+      if (typeof g.ImageData !== "function" && canvas.ImageData) g.ImageData = canvas.ImageData;
+      if (typeof g.Path2D !== "function" && canvas.Path2D) g.Path2D = canvas.Path2D;
+    } catch {
+      // Optional native canvas package unavailable; fall back to pure-JS DOMMatrix for text PDF parsing.
+    }
+  }
+  if (typeof g.DOMMatrix !== "function") {
+    g.DOMMatrix = MinimalDOMMatrix;
+  }
+}
+
 export async function pdfGrid(data: Uint8Array): Promise<StatementGrid> {
+  await ensurePdfRuntimeGlobals();
   const { PDFParse } = await import("pdf-parse");
   const parser = new PDFParse({ data });
   try {
@@ -92,8 +210,9 @@ export async function pdfGrid(data: Uint8Array): Promise<StatementGrid> {
       if (info.total > 10) throw new Error("This PDF needs OCR. Upload up to 10 scanned pages at a time, or export CSV from your bank.");
       const { createWorker } = await import("tesseract.js");
       const { mkdir } = await import("node:fs/promises");
+      const os = await import("node:os");
       const path = await import("node:path");
-      const cachePath = process.env.PAYMENT_OCR_CACHE || path.join(process.cwd(), ".payment-ocr-cache");
+      const cachePath = process.env.PAYMENT_OCR_CACHE || path.join(os.tmpdir(), ".payment-ocr-cache");
       await mkdir(cachePath, { recursive: true });
       const worker = await createWorker("eng", 1, { cachePath });
       try {

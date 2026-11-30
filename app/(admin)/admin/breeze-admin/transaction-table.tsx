@@ -12,9 +12,9 @@ import {
 import { SubmittedTransaction } from "@prisma/client";
 import TransactionVerify from "@/components/breeze-admin/transaction-verify";
 import { Button } from "@/components/ui/button";
-import { AlertCircle, AlertTriangle, Check, CheckCircle2, X } from "lucide-react";
+import { Check } from "lucide-react";
 import { useState } from "react";
-import { Alert, AlertAction, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { FloatingAlertStack, FloatingStatusAlert } from "@/components/breeze-admin/AdminStatusStates";
 
 export type TransactionTab = "approved" | "pending" | "rejected";
 
@@ -137,22 +137,15 @@ export default function TransactionTable({
   return (
     <div>
       {statusAlert && (
-        <Alert variant={statusAlert.variant} className="mb-4">
-          {statusAlert.variant === "success" ? (
-            <CheckCircle2 />
-          ) : statusAlert.variant === "warning" ? (
-            <AlertTriangle />
-          ) : (
-            <AlertCircle />
-          )}
-          <AlertTitle>{statusAlert.title}</AlertTitle>
-          <AlertDescription>{statusAlert.message}</AlertDescription>
-          <AlertAction>
-            <button type="button" aria-label="Dismiss update" onClick={() => setStatusAlert(null)} className="admin-squircle-xs p-1 opacity-75 hover:opacity-100">
-              <X className="h-3.5 w-3.5" />
-            </button>
-          </AlertAction>
-        </Alert>
+        <FloatingAlertStack>
+          <FloatingStatusAlert
+            variant={statusAlert.variant}
+            title={statusAlert.title}
+            message={statusAlert.message}
+            dismissLabel="Dismiss update"
+            onDismiss={() => setStatusAlert(null)}
+          />
+        </FloatingAlertStack>
       )}
       {/* Tab switcher */}
       <div className="admin-squircle-sm flex items-center gap-1 mb-4 p-0.5 w-fit" style={{ background: '#141414', border: '1px solid #1e1e1e' }}>

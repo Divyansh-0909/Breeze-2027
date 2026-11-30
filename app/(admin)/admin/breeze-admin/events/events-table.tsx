@@ -22,8 +22,8 @@ import { useRouter } from "next/navigation";
 import { EditEventDialog } from "./edit-event-dialog";
 import { useState } from "react";
 import { Switch } from "@/components/ui/switch";
-import { AlertCircle, CheckCircle2, Pencil, Trash2, Eye, X, Loader2 } from "lucide-react";
-import { Alert, AlertAction, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Pencil, Trash2, Eye, X, Loader2 } from "lucide-react";
+import { FloatingAlertStack, FloatingStatusAlert } from "@/components/breeze-admin/AdminStatusStates";
 import {
   Select,
   SelectContent,
@@ -210,16 +210,15 @@ export default function EventsTable({
   return (
     <>
       {statusAlert && (
-        <Alert variant={statusAlert.variant} className="mb-4">
-          {statusAlert.variant === "success" ? <CheckCircle2 /> : <AlertCircle />}
-          <AlertTitle>{statusAlert.title}</AlertTitle>
-          <AlertDescription>{statusAlert.message}</AlertDescription>
-          <AlertAction>
-            <button type="button" aria-label="Dismiss update" onClick={() => setStatusAlert(null)} className="admin-squircle-xs p-1 opacity-75 hover:opacity-100">
-              <X className="h-3.5 w-3.5" />
-            </button>
-          </AlertAction>
-        </Alert>
+        <FloatingAlertStack>
+          <FloatingStatusAlert
+            variant={statusAlert.variant}
+            title={statusAlert.title}
+            message={statusAlert.message}
+            dismissLabel="Dismiss update"
+            onDismiss={() => setStatusAlert(null)}
+          />
+        </FloatingAlertStack>
       )}
       {/* Controls: Tabs & Club Filter */}
       <div className="flex items-center justify-between gap-4 mb-4 flex-wrap">

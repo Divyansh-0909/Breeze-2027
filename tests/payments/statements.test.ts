@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { PDFDocument, StandardFonts } from "pdf-lib";
-import { csvGrid, suggestColumns, mapStatementRows, pdfGrid } from "../../lib/payments/statements";
+import { csvGrid, suggestColumns, mapStatementRows, pdfGrid, MinimalDOMMatrix, ensurePdfRuntimeGlobals } from "../../lib/payments/statements";
 
 const csv = 'Date,Description,Credit,Debit,Bank Reference\n05/01/2026,"UPI, BREEZE BZ27ABCDEFGHJK","1,800.00",,612345678901\n05/01/2026,UPI reversal,,1800.00,612345678901';
 test("CSV preserves quoted bank descriptions and both credit/debit entries", () => {
@@ -35,4 +35,19 @@ test("text PDF extraction preserves original text and requires review", async ()
   const result = await pdfGrid(await document.save());
   assert.ok(result.sourceText.includes('BZ27ABCDEFGHJK'));
   assert.ok(result.warnings.some(warning => warning.includes('Review PDF')));
+});
+test("MinimalDOMMatrix supports pdfjs matrix operations and ensurePdfRuntimeGlobals installs DOMMatrix", async () => {
+  const m = new MinimalDOMMatrix().scaleSelf(2, 3).translateSelf(10, -5);
+  assert.deepEqual(m.transformPoint({ x: 1, y: 2 }), { x: 22, y: -9, z: 0, w: 1 });
+  const inv = m.inverse().transformPoint({ x: 22, y: -9 });
+  assert.ok(Math.abs(inv.x - 1) < 1e-9 && Math.abs(inv.y - 2) < 1e-9);
+  const g = globalThis as Record<string, unknown>;
+  const prev = g.DOMMatrix;
+  delete g.DOMMatrix;
+  try {
+    await ensurePdfRuntimeGlobals();
+    assert.equal(typeof g.DOMMatrix, "function");
+  } finally {
+    if (prev !== undefined) g.DOMMatrix = prev;
+  }
 });
