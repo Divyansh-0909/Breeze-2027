@@ -54,11 +54,17 @@ test("upiAppPaymentLinks preserves exact recipient, amount, currency, order ID, 
     assert.equal(params.get("tn"), `BREEZE ${reference}`);
     assert.equal(params.get("tr"), reference);
   }
+});
 
-  const desktop = upiAppPaymentLinks(serverPaymentUrl, "other");
-  for (const app of desktop) {
-    assert.ok(app.href.startsWith("upi://pay?"));
-    assert.equal(extractQueryParams(app.href).get("tn"), `BREEZE ${reference}`);
+test("desktop and laptop browsers get no UPI app links, including touch-enabled laptops", () => {
+  for (const [userAgent, maxTouchPoints] of [
+    ["Mozilla/5.0 (Windows NT 10.0; Win64; x64)", 10],
+    ["Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)", 0],
+    ["Mozilla/5.0 (X11; CrOS x86_64 16093.68.0)", 10],
+  ] as const) {
+    const platform = detectUpiPlatform(userAgent, maxTouchPoints);
+    assert.equal(platform, "other");
+    assert.deepEqual(upiAppPaymentLinks(serverPaymentUrl, platform), []);
   }
 });
 

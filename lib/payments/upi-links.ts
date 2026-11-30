@@ -33,6 +33,8 @@ function normalizedFallbackUrl(fallbackUrl?: string): string | null {
 }
 
 export function upiAppPaymentLinks(paymentUrl: string, platform: UpiPlatform, fallbackUrl?: string) {
+  if (platform === "other") return [];
+
   const parsed = new URL(paymentUrl);
   if (parsed.protocol !== "upi:") {
     throw new Error("Expected a upi:// payment link.");
@@ -42,16 +44,13 @@ export function upiAppPaymentLinks(paymentUrl: string, platform: UpiPlatform, fa
     .join("&");
   const safeFallback = platform === "android" ? normalizedFallbackUrl(fallbackUrl) : null;
 
-  return UPI_APP_OPTIONS.map(app => {
-    let href: string;
-    if (platform === "android") {
-      const fallbackExtra = safeFallback ? `S.browser_fallback_url=${encodeURIComponent(safeFallback)};` : "";
-      href = `intent://pay?${query}#Intent;scheme=upi;package=${app.androidPackage};${fallbackExtra}end;`;
-    } else if (platform === "ios") {
-      href = `${app.iosBase}?${query}`;
-    } else {
-      href = `upi://pay?${query}`;
-    }
-    return { id: app.id, label: app.label, href };
-  });
+  const fallbackExtra = safeFallback ? `S.browser_fallback_url=${encodeURIComponent(safeFallback)};` : "";
+
+  return UPI_APP_OPTIONS.map(app => ({
+    id: app.id,
+    label: app.label,
+    href: platform === "android"
+      ? `intent://pay?${query}#Intent;scheme=upi;package=${app.androidPackage};${fallbackExtra}end;`
+      : `${app.iosBase}?${query}`,
+  }));
 }
