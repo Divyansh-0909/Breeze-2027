@@ -753,7 +753,7 @@ export default function PaymentsDashboard({
                 type="button"
                 aria-label="Dismiss error"
                 onClick={() => setError("")}
-                className="rounded p-1 text-red-300/80 transition-colors hover:bg-red-500/15 hover:text-red-200"
+                className="admin-squircle-xs p-1 text-red-300/80 transition-colors hover:bg-red-500/15 hover:text-red-200"
               >
                 <X className="h-3.5 w-3.5" />
               </button>
@@ -776,7 +776,7 @@ export default function PaymentsDashboard({
                 type="button"
                 aria-label="Dismiss update"
                 onClick={() => setNotice(null)}
-                className="rounded p-1 opacity-75 transition-colors hover:bg-white/10 hover:opacity-100"
+                className="admin-squircle-xs p-1 opacity-75 transition-colors hover:bg-white/10 hover:opacity-100"
               >
                 <X className="h-3.5 w-3.5" />
               </button>
@@ -916,7 +916,7 @@ export default function PaymentsDashboard({
                 name="file"
                 accept=".csv,.pdf,text/csv,application/pdf"
                 required
-                className="admin-squircle-sm block w-full border border-[#262626] bg-[#0a0a0a] px-3 py-1.5 text-[12px] text-[#aaa] file:mr-3 file:rounded file:border-0 file:bg-[#1e1e1e] file:px-2.5 file:py-1 file:text-[11px] file:font-medium file:text-[#e5e5e5]"
+                className="admin-squircle-sm admin-squircle-file block w-full border border-[#262626] bg-[#0a0a0a] px-3 py-1.5 text-[12px] text-[#aaa] file:mr-3 file:border-0 file:bg-[#1e1e1e] file:px-2.5 file:py-1 file:text-[11px] file:font-medium file:text-[#e5e5e5]"
               />
             </label>
           )}
@@ -1245,7 +1245,7 @@ export default function PaymentsDashboard({
                   <label className="flex items-start gap-2 text-[12px] text-[#ccc]">
                     <input
                       type="checkbox"
-                      className="mt-0.5 h-3.5 w-3.5 rounded border-[#333] bg-[#0a0a0a]"
+                      className="admin-squircle-xs mt-0.5 h-3.5 w-3.5 border-[#333] bg-[#0a0a0a]"
                       checked={accountConfirmed}
                       onChange={(event) =>
                         setAccountConfirmed(event.target.checked)
@@ -1260,7 +1260,7 @@ export default function PaymentsDashboard({
                   <label className="flex items-start gap-2 text-[12px] text-[#ccc]">
                     <input
                       type="checkbox"
-                      className="mt-0.5 h-3.5 w-3.5 rounded border-[#333] bg-[#0a0a0a]"
+                      className="admin-squircle-xs mt-0.5 h-3.5 w-3.5 border-[#333] bg-[#0a0a0a]"
                       checked={extractionConfirmed}
                       onChange={(event) =>
                         setExtractionConfirmed(event.target.checked)

@@ -18,7 +18,7 @@ export function DatabaseConnectingAlert({ retryHref }: { retryHref: string }) {
         <AlertAction>
           <a
             href={retryHref}
-            className="inline-block rounded-md bg-[#e5e5e5] px-3 py-1.5 text-[12px] font-medium text-[#0a0a0a] transition-colors hover:bg-[#d4d4d4]"
+            className="admin-squircle-sm inline-block bg-[#e5e5e5] px-3 py-1.5 text-[12px] font-medium text-[#0a0a0a] transition-colors hover:bg-[#d4d4d4]"
           >
             Retry
           </a>

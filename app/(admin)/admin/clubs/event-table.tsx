@@ -46,7 +46,7 @@ export default function EventTable({
           <AlertTitle>{statusAlert.title}</AlertTitle>
           <AlertDescription>{statusAlert.message}</AlertDescription>
           <AlertAction>
-            <button type="button" aria-label="Dismiss update" onClick={() => setStatusAlert(null)} className="rounded p-1 opacity-75 hover:opacity-100">
+            <button type="button" aria-label="Dismiss update" onClick={() => setStatusAlert(null)} className="admin-squircle-xs p-1 opacity-75 hover:opacity-100">
               <X className="h-3.5 w-3.5" />
             </button>
           </AlertAction>

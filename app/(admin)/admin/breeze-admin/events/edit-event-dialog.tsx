@@ -105,18 +105,18 @@ export function EditEventDialog({
           >
             <div className="space-y-1.5">
               <Label className="text-[12px] font-medium" style={{ color: '#888' }} htmlFor="event_name">Event Name <span style={{ color: '#f87171' }}>*</span></Label>
-              <Input id="event_name" name="event_name" defaultValue={eventData.event_name} disabled={isSubmitting} className="h-8 text-[13px] rounded-md" style={inputStyle} />
+              <Input id="event_name" name="event_name" defaultValue={eventData.event_name} disabled={isSubmitting} className="admin-squircle-sm h-8 text-[13px]" style={inputStyle} />
             </div>
 
             <div className="space-y-1.5">
               <Label className="text-[12px] font-medium" style={{ color: '#888' }} htmlFor="event_description">Description <span style={{ color: '#f87171' }}>*</span></Label>
-              <Input id="event_description" name="event_description" defaultValue={eventData.event_description} disabled={isSubmitting} className="h-8 text-[13px] rounded-md" style={inputStyle} />
+              <Input id="event_description" name="event_description" defaultValue={eventData.event_description} disabled={isSubmitting} className="admin-squircle-sm h-8 text-[13px]" style={inputStyle} />
             </div>
 
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1.5">
                 <Label className="text-[12px] font-medium" style={{ color: '#888' }} htmlFor="event_org">Club <span style={{ color: '#f87171' }}>*</span></Label>
-                <Input id="event_org" name="event_org" defaultValue={eventData.event_org || ""} disabled={isSubmitting} className="h-8 text-[13px] rounded-md" style={inputStyle} />
+                <Input id="event_org" name="event_org" defaultValue={eventData.event_org || ""} disabled={isSubmitting} className="admin-squircle-sm h-8 text-[13px]" style={inputStyle} />
               </div>
               <div className="space-y-1.5">
                 <Label className="text-[12px] font-medium" style={{ color: '#888' }} htmlFor="event_type">Type <span style={{ color: '#f87171' }}>*</span></Label>
@@ -135,51 +135,51 @@ export function EditEventDialog({
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1.5">
                 <Label className="text-[12px] font-medium" style={{ color: '#888' }} htmlFor="event_price">Price (₹) <span style={{ color: '#f87171' }}>*</span></Label>
-                <Input id="event_price" name="event_price" type="number" defaultValue={eventData.event_price} disabled={isSubmitting} className="h-8 text-[13px] rounded-md" style={inputStyle} />
+                <Input id="event_price" name="event_price" type="number" defaultValue={eventData.event_price} disabled={isSubmitting} className="admin-squircle-sm h-8 text-[13px]" style={inputStyle} />
               </div>
               <div className="space-y-1.5">
                 <Label className="text-[12px] font-medium" style={{ color: '#888' }} htmlFor="event_venue">Venue <span style={{ color: '#f87171' }}>*</span></Label>
-                <Input id="event_venue" name="event_venue" defaultValue={eventData.event_venue || ""} disabled={isSubmitting} className="h-8 text-[13px] rounded-md" style={inputStyle} />
+                <Input id="event_venue" name="event_venue" defaultValue={eventData.event_venue || ""} disabled={isSubmitting} className="admin-squircle-sm h-8 text-[13px]" style={inputStyle} />
               </div>
             </div>
 
             <div className="space-y-1.5">
               <Label className="text-[12px] font-medium" style={{ color: '#888' }} htmlFor="event_date">Start Date <span style={{ color: '#f87171' }}>*</span></Label>
-              <Input id="event_date" name="event_date" defaultValue={eventData.event_date || ""} disabled={isSubmitting} className="h-8 text-[13px] rounded-md" style={inputStyle} />
+              <Input id="event_date" name="event_date" defaultValue={eventData.event_date || ""} disabled={isSubmitting} className="admin-squircle-sm h-8 text-[13px]" style={inputStyle} />
             </div>
 
-            <div className="rounded-md p-3" style={{ background: '#0f0f0f', border: '1px solid #1e1e1e' }}>
+            <div className="admin-squircle-card p-3" style={{ background: '#0f0f0f', border: '1px solid #1e1e1e' }}>
               <label className="flex items-center gap-2 cursor-pointer">
-                <input type="checkbox" checked={isMultiDay} onChange={(e) => setIsMultiDay(e.target.checked)} disabled={isSubmitting} className="w-3.5 h-3.5 rounded" style={{ accentColor: '#e5e5e5' }} />
+                <input type="checkbox" checked={isMultiDay} onChange={(e) => setIsMultiDay(e.target.checked)} disabled={isSubmitting} className="admin-squircle-xs w-3.5 h-3.5" style={{ accentColor: '#e5e5e5' }} />
                 <span className="text-[12px] font-medium" style={{ color: '#aaa' }}>Multi-day event</span>
               </label>
               {isMultiDay && (
                 <div className="mt-3 space-y-1.5">
                   <Label className="text-[12px] font-medium" style={{ color: '#888' }}>End Date <span style={{ color: '#f87171' }}>*</span></Label>
-                  <Input name="event_end_date" defaultValue={eventData.event_end_date || ""} disabled={isSubmitting} className="h-8 text-[13px] rounded-md" style={inputStyle} />
+                  <Input name="event_end_date" defaultValue={eventData.event_end_date || ""} disabled={isSubmitting} className="admin-squircle-sm h-8 text-[13px]" style={inputStyle} />
                 </div>
               )}
             </div>
 
-            <div className="rounded-md p-3" style={{ background: '#0f0f0f', border: '1px solid #1e1e1e' }}>
+            <div className="admin-squircle-card p-3" style={{ background: '#0f0f0f', border: '1px solid #1e1e1e' }}>
               <label className="flex items-center gap-2 cursor-pointer">
-                <input type="checkbox" checked={hasPairPricing} onChange={(e) => setHasPairPricing(e.target.checked)} disabled={isSubmitting} className="w-3.5 h-3.5 rounded" style={{ accentColor: '#e5e5e5' }} />
+                <input type="checkbox" checked={hasPairPricing} onChange={(e) => setHasPairPricing(e.target.checked)} disabled={isSubmitting} className="admin-squircle-xs w-3.5 h-3.5" style={{ accentColor: '#e5e5e5' }} />
                 <span className="text-[12px] font-medium" style={{ color: '#aaa' }}>Pair ticket pricing</span>
               </label>
               {hasPairPricing && (
                 <div className="mt-3 space-y-1.5">
                   <Label className="text-[12px] font-medium" style={{ color: '#888' }}>Pair Price (₹) <span style={{ color: '#f87171' }}>*</span></Label>
-                  <Input name="event_pair_price" type="number" defaultValue={eventData.event_pair_price || ""} disabled={isSubmitting} className="h-8 text-[13px] rounded-md" style={inputStyle} />
+                  <Input name="event_pair_price" type="number" defaultValue={eventData.event_pair_price || ""} disabled={isSubmitting} className="admin-squircle-sm h-8 text-[13px]" style={inputStyle} />
                 </div>
               )}
             </div>
 
             {/* Image */}
-            <div className="rounded-md p-3 space-y-3" style={{ background: '#0f0f0f', border: '1px solid #1e1e1e' }}>
+            <div className="admin-squircle-card p-3 space-y-3" style={{ background: '#0f0f0f', border: '1px solid #1e1e1e' }}>
               <Label className="text-[12px] font-medium" style={{ color: '#888' }}>Event Poster</Label>
               {(imagePreview || eventData.image_url) && (
                 <div className="space-y-2">
-                  <div className="relative w-full h-32 rounded-md overflow-hidden" style={{ border: '1px solid #262626' }}>
+                  <div className="admin-squircle-sm relative w-full h-32 overflow-hidden" style={{ border: '1px solid #262626' }}>
                     <Image src={imagePreview || eventData.image_url || ""} alt="Preview" fill className="object-cover" />
                   </div>
                   <button
@@ -188,7 +188,7 @@ export function EditEventDialog({
                       setPosterPreviewUrl(currentPosterUrl);
                       setShowPosterPreview(true);
                     }}
-                    className="flex items-center gap-1.5 px-2.5 py-1 rounded text-[11px] font-medium transition-colors cursor-pointer"
+                    className="admin-squircle-xs flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-medium transition-colors cursor-pointer"
                     style={{ background: 'rgba(129,140,248,0.1)', color: '#818cf8', border: '1px solid rgba(129,140,248,0.2)' }}
                   >
                     <Eye size={12} />
@@ -199,7 +199,7 @@ export function EditEventDialog({
               <Input
                 type="file" name="event_poster" accept="image/*"
                 disabled={isSubmitting}
-                className="h-auto py-1.5 text-[12px] rounded-md file:mr-3 file:py-1 file:px-3 file:rounded file:border-0 file:text-[12px] file:font-medium file:cursor-pointer"
+                className="admin-squircle-sm admin-squircle-file h-auto py-1.5 text-[12px] file:mr-3 file:py-1 file:px-3 file:border-0 file:text-[12px] file:font-medium file:cursor-pointer"
                 style={{ ...inputStyle, color: '#888' }}
                 onChange={(e) => {
                   const file = e.target.files?.[0];
@@ -213,11 +213,11 @@ export function EditEventDialog({
             </div>
 
             <div className="flex gap-2 pt-2" style={{ borderTop: '1px solid #1e1e1e' }}>
-              <Button type="button" onClick={() => onOpenChange(false)} disabled={isSubmitting} className="flex-1 h-8 text-[13px] font-medium rounded-md cursor-pointer" style={{ background: 'transparent', border: '1px solid #262626', color: '#888' }}>Cancel</Button>
+              <Button type="button" onClick={() => onOpenChange(false)} disabled={isSubmitting} className="admin-squircle-sm flex-1 h-8 text-[13px] font-medium cursor-pointer" style={{ background: 'transparent', border: '1px solid #262626', color: '#888' }}>Cancel</Button>
               <Button
                 type="submit"
                 disabled={isSubmitting}
-                className="flex-1 h-8 text-[13px] font-medium rounded-md transition-all duration-150"
+                className="admin-squircle-sm flex-1 h-8 text-[13px] font-medium transition-all duration-150"
                 style={{
                   background: isSubmitting ? '#555' : '#e5e5e5',
                   color: isSubmitting ? '#888' : '#0a0a0a',
@@ -247,7 +247,7 @@ export function EditEventDialog({
               <DialogTitle className="text-[13px] font-medium" style={{ color: '#e5e5e5' }}>Poster Preview</DialogTitle>
               <button
                 onClick={() => setShowPosterPreview(false)}
-                className="p-1 rounded transition-colors cursor-pointer"
+                className="admin-squircle-xs p-1 transition-colors cursor-pointer"
                 style={{ color: '#888' }}
               >
                 <X size={16} />

@@ -88,7 +88,7 @@ export default function AddEvent({ curr_club }: { curr_club: Roles }) {
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
         <button
-          className="flex items-center gap-1.5 px-3 py-[6px] rounded-md text-[13px] font-medium transition-colors duration-100 cursor-pointer"
+          className="admin-squircle-sm flex items-center gap-1.5 px-3 py-[6px] text-[13px] font-medium transition-colors duration-100 cursor-pointer"
           style={{ background: '#e5e5e5', color: '#0a0a0a' }}
           onMouseEnter={(e) => { e.currentTarget.style.background = '#d4d4d4'; }}
           onMouseLeave={(e) => { e.currentTarget.style.background = '#e5e5e5'; }}
@@ -122,12 +122,12 @@ export default function AddEvent({ curr_club }: { curr_club: Roles }) {
 
           <div className="space-y-1.5">
             <label className="text-[12px] font-medium" style={{ color: '#aaa' }}>Event Name</label>
-            <Input name="event_name" placeholder="e.g., Annual Music Concert" required className="h-8 text-[13px] rounded-md" style={inputStyle} />
+            <Input name="event_name" placeholder="e.g., Annual Music Concert" required className="admin-squircle-sm h-8 text-[13px]" style={inputStyle} />
           </div>
 
           <div className="space-y-1.5">
             <label className="text-[12px] font-medium" style={{ color: '#aaa' }}>Description</label>
-            <Textarea name="event_description" placeholder="Describe the event..." required className="min-h-[80px] text-[13px] rounded-md resize-none" style={inputStyle} />
+            <Textarea name="event_description" placeholder="Describe the event..." required className="admin-squircle-sm min-h-[80px] text-[13px] resize-none" style={inputStyle} />
           </div>
 
           <div className="space-y-1.5">
@@ -146,27 +146,27 @@ export default function AddEvent({ curr_club }: { curr_club: Roles }) {
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1.5">
               <label className="text-[12px] font-medium" style={{ color: '#888' }}>Price (₹)</label>
-              <Input type="number" name="event_price" placeholder="500" min="0" required className="h-8 text-[13px] rounded-md" style={inputStyle} />
+              <Input type="number" name="event_price" placeholder="500" min="0" required className="admin-squircle-sm h-8 text-[13px]" style={inputStyle} />
             </div>
             <div className="space-y-1.5">
               <label className="text-[12px] font-medium" style={{ color: '#888' }}>Venue</label>
-              <Input name="event_venue" placeholder="Main Auditorium" required className="h-8 text-[13px] rounded-md" style={inputStyle} />
+              <Input name="event_venue" placeholder="Main Auditorium" required className="admin-squircle-sm h-8 text-[13px]" style={inputStyle} />
             </div>
           </div>
 
           <div className="space-y-1.5">
             <label className="text-[12px] font-medium" style={{ color: '#888' }}>Start Date</label>
-            <Input type="date" name="event_date" required className="h-8 text-[13px] rounded-md" style={inputStyle} />
+            <Input type="date" name="event_date" required className="admin-squircle-sm h-8 text-[13px]" style={inputStyle} />
           </div>
 
           {/* Multi-day toggle */}
-          <div className="rounded-md p-3" style={{ background: '#0f0f0f', border: '1px solid #1e1e1e' }}>
+          <div className="admin-squircle-card p-3" style={{ background: '#0f0f0f', border: '1px solid #1e1e1e' }}>
             <label className="flex items-center gap-2 cursor-pointer">
               <input
                 type="checkbox"
                 checked={isMultiDay}
                 onChange={(e) => setIsMultiDay(e.target.checked)}
-                className="w-3.5 h-3.5 rounded"
+                className="admin-squircle-xs w-3.5 h-3.5"
                 style={{ accentColor: '#e5e5e5' }}
               />
               <span className="text-[12px] font-medium" style={{ color: '#aaa' }}>Multi-day event</span>
@@ -174,19 +174,19 @@ export default function AddEvent({ curr_club }: { curr_club: Roles }) {
             {isMultiDay && (
               <div className="mt-3 space-y-1.5">
                 <label className="text-[12px] font-medium" style={{ color: '#888' }}>End Date</label>
-                <Input type="date" name="event_end_date" required={isMultiDay} className="h-8 text-[13px] rounded-md" style={inputStyle} />
+                <Input type="date" name="event_end_date" required={isMultiDay} className="admin-squircle-sm h-8 text-[13px]" style={inputStyle} />
               </div>
             )}
           </div>
 
           {/* Pair pricing toggle */}
-          <div className="rounded-md p-3" style={{ background: '#0f0f0f', border: '1px solid #1e1e1e' }}>
+          <div className="admin-squircle-card p-3" style={{ background: '#0f0f0f', border: '1px solid #1e1e1e' }}>
             <label className="flex items-center gap-2 cursor-pointer">
               <input
                 type="checkbox"
                 checked={hasPairPricing}
                 onChange={(e) => setHasPairPricing(e.target.checked)}
-                className="w-3.5 h-3.5 rounded"
+                className="admin-squircle-xs w-3.5 h-3.5"
                 style={{ accentColor: '#e5e5e5' }}
               />
               <span className="text-[12px] font-medium" style={{ color: '#aaa' }}>Pair ticket pricing</span>
@@ -194,7 +194,7 @@ export default function AddEvent({ curr_club }: { curr_club: Roles }) {
             {hasPairPricing && (
               <div className="mt-3 space-y-1.5">
                 <label className="text-[12px] font-medium" style={{ color: '#888' }}>Pair Price (₹)</label>
-                <Input type="number" name="event_pair_price" placeholder="800" min="0" required={hasPairPricing} className="h-8 text-[13px] rounded-md" style={inputStyle} />
+                <Input type="number" name="event_pair_price" placeholder="800" min="0" required={hasPairPricing} className="admin-squircle-sm h-8 text-[13px]" style={inputStyle} />
               </div>
             )}
           </div>
@@ -206,7 +206,7 @@ export default function AddEvent({ curr_club }: { curr_club: Roles }) {
               name="event_poster"
               accept="image/*"
               required
-              className="h-auto py-1.5 text-[12px] rounded-md file:mr-3 file:py-1 file:px-3 file:rounded file:border-0 file:text-[12px] file:font-medium file:cursor-pointer"
+              className="admin-squircle-sm admin-squircle-file h-auto py-1.5 text-[12px] file:mr-3 file:py-1 file:px-3 file:border-0 file:text-[12px] file:font-medium file:cursor-pointer"
               style={{ ...inputStyle, color: '#888' }}
               onChange={(e) => {
                 const file = e.target.files?.[0];
@@ -221,14 +221,14 @@ export default function AddEvent({ curr_club }: { curr_club: Roles }) {
             <Button
               type="button"
               onClick={() => setOpen(false)}
-              className="flex-1 h-8 text-[13px] font-medium rounded-md cursor-pointer"
+              className="admin-squircle-sm flex-1 h-8 text-[13px] font-medium cursor-pointer"
               style={{ background: 'transparent', border: '1px solid #262626', color: '#888' }}
             >
               Cancel
             </Button>
             <Button
               type="submit"
-              className="flex-1 h-8 text-[13px] font-medium rounded-md cursor-pointer"
+              className="admin-squircle-sm flex-1 h-8 text-[13px] font-medium cursor-pointer"
               style={{ background: '#e5e5e5', color: '#0a0a0a' }}
             >
               Create Event

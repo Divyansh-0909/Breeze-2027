@@ -148,7 +148,7 @@ export default function TransactionTable({
           <AlertTitle>{statusAlert.title}</AlertTitle>
           <AlertDescription>{statusAlert.message}</AlertDescription>
           <AlertAction>
-            <button type="button" aria-label="Dismiss update" onClick={() => setStatusAlert(null)} className="rounded p-1 opacity-75 hover:opacity-100">
+            <button type="button" aria-label="Dismiss update" onClick={() => setStatusAlert(null)} className="admin-squircle-xs p-1 opacity-75 hover:opacity-100">
               <X className="h-3.5 w-3.5" />
             </button>
           </AlertAction>
@@ -163,7 +163,7 @@ export default function TransactionTable({
               key={tab.id}
               type="button"
               onClick={() => setActiveTab(tab.id)}
-              className="flex items-center gap-2 px-4 py-1.5 rounded-md text-[13px] font-medium transition-all duration-100 cursor-pointer"
+              className="admin-squircle-sm flex items-center gap-2 px-4 py-1.5 text-[13px] font-medium transition-all duration-100 cursor-pointer"
               style={{
                 background: isActive ? '#1e1e1e' : 'transparent',
                 color: isActive ? '#e5e5e5' : '#666',
@@ -248,7 +248,7 @@ export default function TransactionTable({
                           e.stopPropagation();
                           setConfirmApproveId(transaction.token);
                         }}
-                        className="flex items-center gap-1 px-2 py-1 rounded text-[11px] font-medium transition-colors duration-100 cursor-pointer"
+                        className="admin-squircle-xs flex items-center gap-1 px-2 py-1 text-[11px] font-medium transition-colors duration-100 cursor-pointer"
                         style={{ background: 'rgba(52,211,153,0.1)', color: '#34d399', border: '1px solid rgba(52,211,153,0.2)' }}
                       >
                         <Check size={12} />
@@ -279,10 +279,10 @@ export default function TransactionTable({
                               ))}
                             </div>
                             <DialogFooter className="px-5 py-3 gap-2" style={{ borderTop: '1px solid #1e1e1e' }}>
-                              <Button onClick={() => setConfirmApproveId(null)} className="h-8 text-[13px] font-medium rounded-md cursor-pointer" style={{ background: 'transparent', border: '1px solid #262626', color: '#888' }}>
+                              <Button onClick={() => setConfirmApproveId(null)} className="admin-squircle-sm h-8 text-[13px] font-medium cursor-pointer" style={{ background: 'transparent', border: '1px solid #262626', color: '#888' }}>
                                 Cancel
                               </Button>
-                              <Button onClick={() => handleQuickApprove(transaction.token)} disabled={approvingId === transaction.token} className="h-8 text-[13px] font-medium rounded-md cursor-pointer" style={{ background: '#e5e5e5', color: '#0a0a0a' }}>
+                              <Button onClick={() => handleQuickApprove(transaction.token)} disabled={approvingId === transaction.token} className="admin-squircle-sm h-8 text-[13px] font-medium cursor-pointer" style={{ background: '#e5e5e5', color: '#0a0a0a' }}>
                                 {approvingId === transaction.token ? "Approving…" : "Approve"}
                               </Button>
                             </DialogFooter>

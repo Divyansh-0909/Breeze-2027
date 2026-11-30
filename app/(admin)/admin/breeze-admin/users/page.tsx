@@ -124,7 +124,7 @@ export default function UsersPage() {
         <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
           <DialogTrigger asChild>
             <button
-              className="flex items-center gap-1.5 px-3 py-[6px] rounded-md text-[13px] font-medium transition-colors duration-100 cursor-pointer"
+              className="admin-squircle-sm flex items-center gap-1.5 px-3 py-[6px] text-[13px] font-medium transition-colors duration-100 cursor-pointer"
               style={{ background: '#e5e5e5', color: '#0a0a0a' }}
               onMouseEnter={(e) => { e.currentTarget.style.background = '#d4d4d4'; }}
               onMouseLeave={(e) => { e.currentTarget.style.background = '#e5e5e5'; }}
@@ -142,13 +142,13 @@ export default function UsersPage() {
                 <Label className="text-[12px] font-medium" style={{ color: '#888' }} htmlFor="email">
                   Email <span style={{ color: '#f87171' }}>*</span>
                 </Label>
-                <Input id="email" value={newEmail} onChange={(e) => setNewEmail(e.target.value)} placeholder="Enter email address" className="h-8 text-[13px] rounded-md" style={inputStyle} />
+                <Input id="email" value={newEmail} onChange={(e) => setNewEmail(e.target.value)} placeholder="Enter email address" className="admin-squircle-sm h-8 text-[13px]" style={inputStyle} />
               </div>
               <div className="space-y-1.5">
                 <Label className="text-[12px] font-medium" style={{ color: '#888' }} htmlFor="password">
                   Password <span style={{ color: '#f87171' }}>*</span>
                 </Label>
-                <Input id="password" type="password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} placeholder="Enter password" className="h-8 text-[13px] rounded-md" style={inputStyle} />
+                <Input id="password" type="password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} placeholder="Enter password" className="admin-squircle-sm h-8 text-[13px]" style={inputStyle} />
               </div>
               <div className="space-y-1.5">
                 <Label className="text-[12px] font-medium" style={{ color: '#aaa' }} htmlFor="club">
@@ -168,11 +168,11 @@ export default function UsersPage() {
                 </Select>
               </div>
               <div className="flex gap-2 pt-2" style={{ borderTop: '1px solid #1e1e1e' }}>
-                <Button disabled={isAddingUser} onClick={() => setDialogOpen(false)} className="flex-1 h-8 text-[13px] font-medium rounded-md cursor-pointer" style={{ background: 'transparent', border: '1px solid #262626', color: '#888' }}>Cancel</Button>
+                <Button disabled={isAddingUser} onClick={() => setDialogOpen(false)} className="admin-squircle-sm flex-1 h-8 text-[13px] font-medium cursor-pointer" style={{ background: 'transparent', border: '1px solid #262626', color: '#888' }}>Cancel</Button>
                 <Button
                   onClick={handleAddUser}
                   disabled={isAddingUser || !isFormValid}
-                  className="flex-1 h-8 text-[13px] font-medium rounded-md transition-all duration-150"
+                  className="admin-squircle-sm flex-1 h-8 text-[13px] font-medium transition-all duration-150"
                   style={{
                     background: isFormValid ? '#e5e5e5' : '#262626',
                     color: isFormValid ? '#0a0a0a' : '#666',
@@ -205,7 +205,7 @@ export default function UsersPage() {
           <AlertTitle>{statusAlert.title}</AlertTitle>
           <AlertDescription>{statusAlert.message}</AlertDescription>
           <AlertAction>
-            <button type="button" aria-label="Dismiss update" onClick={() => setStatusAlert(null)} className="rounded p-1 opacity-75 hover:opacity-100">
+            <button type="button" aria-label="Dismiss update" onClick={() => setStatusAlert(null)} className="admin-squircle-xs p-1 opacity-75 hover:opacity-100">
               <X className="h-3.5 w-3.5" />
             </button>
           </AlertAction>
@@ -252,7 +252,7 @@ export default function UsersPage() {
                 <button
                   disabled={deletingId === user.id}
                   onClick={() => handleDeleteUser(user.id)}
-                  className="p-1.5 rounded transition-colors duration-100 cursor-pointer disabled:opacity-50"
+                  className="admin-squircle-xs p-1.5 transition-colors duration-100 cursor-pointer disabled:opacity-50"
                   style={{ color: '#666' }}
                   onMouseEnter={(e) => { e.currentTarget.style.background = 'rgba(248,113,113,0.1)'; e.currentTarget.style.color = '#f87171'; }}
                   onMouseLeave={(e) => { e.currentTarget.style.background = 'transparent'; e.currentTarget.style.color = '#666'; }}

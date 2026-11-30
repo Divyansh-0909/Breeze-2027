@@ -137,7 +137,7 @@ export default function EventsTable({
               {event.image_url ? (
                 <button
                   onClick={() => { setPosterPreviewUrl(event.image_url); setShowPosterPreview(true); }}
-                  className="flex items-center gap-1 px-2 py-1 rounded text-[11px] font-medium transition-colors cursor-pointer"
+                  className="admin-squircle-xs flex items-center gap-1 px-2 py-1 text-[11px] font-medium transition-colors cursor-pointer"
                   style={{ background: 'rgba(129,140,248,0.1)', color: '#818cf8', border: '1px solid rgba(129,140,248,0.2)' }}
                 >
                   <Eye size={11} />
@@ -183,7 +183,7 @@ export default function EventsTable({
             <div className="flex items-center gap-1.5 justify-end">
               <button
                 onClick={() => { setSelectedEvent(event); setDialogOpen(true); }}
-                className="p-1.5 rounded transition-colors duration-100 cursor-pointer"
+                className="admin-squircle-xs p-1.5 transition-colors duration-100 cursor-pointer"
                 style={{ color: '#666' }}
                 onMouseEnter={(e) => { e.currentTarget.style.background = '#1e1e1e'; e.currentTarget.style.color = '#e5e5e5'; }}
                 onMouseLeave={(e) => { e.currentTarget.style.background = 'transparent'; e.currentTarget.style.color = '#666'; }}
@@ -193,7 +193,7 @@ export default function EventsTable({
               <button
                 disabled={isPending}
                 onClick={() => { setEventToDelete(event); setDeleteDialogOpen(true); }}
-                className="p-1.5 rounded transition-colors duration-100 cursor-pointer"
+                className="admin-squircle-xs p-1.5 transition-colors duration-100 cursor-pointer"
                 style={{ color: '#666' }}
                 onMouseEnter={(e) => { e.currentTarget.style.background = 'rgba(248,113,113,0.1)'; e.currentTarget.style.color = '#f87171'; }}
                 onMouseLeave={(e) => { e.currentTarget.style.background = 'transparent'; e.currentTarget.style.color = '#666'; }}
@@ -215,7 +215,7 @@ export default function EventsTable({
           <AlertTitle>{statusAlert.title}</AlertTitle>
           <AlertDescription>{statusAlert.message}</AlertDescription>
           <AlertAction>
-            <button type="button" aria-label="Dismiss update" onClick={() => setStatusAlert(null)} className="rounded p-1 opacity-75 hover:opacity-100">
+            <button type="button" aria-label="Dismiss update" onClick={() => setStatusAlert(null)} className="admin-squircle-xs p-1 opacity-75 hover:opacity-100">
               <X className="h-3.5 w-3.5" />
             </button>
           </AlertAction>
@@ -233,7 +233,7 @@ export default function EventsTable({
             <button
               key={tab.key}
               onClick={() => setActiveTab(tab.key)}
-              className="flex items-center gap-2 px-4 py-1.5 rounded-md text-[13px] font-medium transition-all duration-100 cursor-pointer"
+              className="admin-squircle-sm flex items-center gap-2 px-4 py-1.5 text-[13px] font-medium transition-all duration-100 cursor-pointer"
               style={{
                 background: activeTab === tab.key ? '#1e1e1e' : 'transparent',
                 color: activeTab === tab.key ? '#e5e5e5' : '#666',
@@ -291,12 +291,12 @@ export default function EventsTable({
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter className="px-5 py-3 gap-2" style={{ borderTop: '1px solid #1e1e1e' }}>
-            <AlertDialogCancel disabled={isDeleting} className="h-8 text-[13px] font-medium rounded-md cursor-pointer" style={{ background: 'transparent', border: '1px solid #262626', color: '#888' }}>
+            <AlertDialogCancel disabled={isDeleting} className="admin-squircle-sm h-8 text-[13px] font-medium cursor-pointer" style={{ background: 'transparent', border: '1px solid #262626', color: '#888' }}>
               Cancel
             </AlertDialogCancel>
             <AlertDialogAction
               disabled={isDeleting}
-              className="h-8 text-[13px] font-medium rounded-md cursor-pointer"
+              className="admin-squircle-sm h-8 text-[13px] font-medium cursor-pointer"
               style={{ background: isDeleting ? '#555' : 'rgba(239,68,68,0.9)', color: '#fff' }}
               onClick={() => {
                 if (eventToDelete) {
@@ -345,7 +345,7 @@ export default function EventsTable({
               <DialogTitle className="text-[13px] font-medium" style={{ color: '#e5e5e5' }}>Poster Preview</DialogTitle>
               <button
                 onClick={() => setShowPosterPreview(false)}
-                className="p-1 rounded transition-colors cursor-pointer"
+                className="admin-squircle-xs p-1 transition-colors cursor-pointer"
                 style={{ color: '#888' }}
               >
                 <X size={16} />
