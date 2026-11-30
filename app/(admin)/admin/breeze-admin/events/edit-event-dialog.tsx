@@ -20,7 +20,8 @@ import { useEffect, useState } from "react";
 import { updateEvent } from "./actions";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
-import { Loader2, Eye, X } from "lucide-react";
+import { AlertCircle, Loader2, Eye, X } from "lucide-react";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 
 export function EditEventDialog({
   event,
@@ -72,7 +73,13 @@ export function EditEventDialog({
           </DialogHeader>
 
           {error && (
-            <div className="mx-5 mt-4 px-3 py-2 rounded-md text-[12px]" style={{ background: 'rgba(239,68,68,0.08)', border: '1px solid rgba(239,68,68,0.15)', color: '#f87171' }}>{error}</div>
+            <div className="mx-5 mt-4">
+              <Alert variant="destructive">
+                <AlertCircle />
+                <AlertTitle>Could not update event</AlertTitle>
+                <AlertDescription>{error}</AlertDescription>
+              </Alert>
+            </div>
           )}
 
           <form

@@ -33,7 +33,7 @@ const NAV_GROUPS: NavGroup[] = [
     items: [
       { href: "/admin/breeze-admin", label: "Transactions", icon: LayoutDashboard, exact: true },
       { href: "/admin/breeze-admin/approved", label: "Approved Records", icon: CheckCircle2 },
-      { href: "/admin/breeze-admin/payments", label: "Payment Accounts & Statements", icon: Banknote },
+      { href: "/admin/breeze-admin/payments", label: "Payments", icon: Banknote },
     ],
   },
   {

@@ -12,9 +12,9 @@ import {
 import { SubmittedTransaction } from "@prisma/client";
 import TransactionVerify from "@/components/breeze-admin/transaction-verify";
 import { Button } from "@/components/ui/button";
-import { Check } from "lucide-react";
+import { AlertCircle, AlertTriangle, Check, CheckCircle2, X } from "lucide-react";
 import { useState } from "react";
-import { toast } from "sonner";
+import { Alert, AlertAction, AlertDescription, AlertTitle } from "@/components/ui/alert";
 
 export default function TransactionTable({
   pendingTransactions,
@@ -50,6 +50,11 @@ export default function TransactionTable({
   const [activeTab, setActiveTab] = useState<"pending" | "rejected">("pending");
   const [approvingId, setApprovingId] = useState<string | null>(null);
   const [confirmApproveId, setConfirmApproveId] = useState<string | null>(null);
+  const [statusAlert, setStatusAlert] = useState<{
+    variant: "success" | "warning" | "destructive";
+    title: string;
+    message: string;
+  } | null>(null);
 
   const transactions = activeTab === "pending" ? pendingTransactions : rejectedTransactions;
   const showActions = activeTab === "pending";
@@ -58,6 +63,7 @@ export default function TransactionTable({
   const handleQuickApprove = async (transactionId: string) => {
     try {
       setApprovingId(transactionId);
+      setStatusAlert(null);
       const response = await fetch("/api/breeze-admin/confirm", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -68,14 +74,26 @@ export default function TransactionTable({
 
       const data = await response.json();
       if (data.emailSent) {
-        toast.success("Transaction Approved", { description: "Approval email sent successfully" });
+        setStatusAlert({
+          variant: "success",
+          title: "Transaction Approved",
+          message: "Approval email sent successfully.",
+        });
       } else {
-        toast.error("Approved (Email Failed)", { description: `Email error: ${data.emailError || "Unknown"}` });
+        setStatusAlert({
+          variant: "warning",
+          title: "Approved (Email Failed)",
+          message: `Email error: ${data.emailError || "Unknown"}`,
+        });
       }
       setTimeout(() => window.location.reload(), 1500);
     } catch (error) {
       console.error("Error approving transaction:", error);
-      toast.error("Failed to approve transaction");
+      setStatusAlert({
+        variant: "destructive",
+        title: "Approval failed",
+        message: "Failed to approve transaction.",
+      });
       setApprovingId(null);
     }
     setConfirmApproveId(null);
@@ -83,6 +101,24 @@ export default function TransactionTable({
 
   return (
     <div>
+      {statusAlert && (
+        <Alert variant={statusAlert.variant} className="mb-4">
+          {statusAlert.variant === "success" ? (
+            <CheckCircle2 />
+          ) : statusAlert.variant === "warning" ? (
+            <AlertTriangle />
+          ) : (
+            <AlertCircle />
+          )}
+          <AlertTitle>{statusAlert.title}</AlertTitle>
+          <AlertDescription>{statusAlert.message}</AlertDescription>
+          <AlertAction>
+            <button type="button" aria-label="Dismiss update" onClick={() => setStatusAlert(null)} className="rounded p-1 opacity-75 hover:opacity-100">
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </AlertAction>
+        </Alert>
+      )}
       {/* Tab switcher */}
       <div className="flex items-center gap-1 mb-4 p-0.5 rounded-lg w-fit" style={{ background: '#141414', border: '1px solid #1e1e1e' }}>
         <button

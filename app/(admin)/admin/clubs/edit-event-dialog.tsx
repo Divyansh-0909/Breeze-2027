@@ -20,6 +20,8 @@ import { EventItem, Roles } from "@prisma/client";
 import { useEffect, useState } from "react";
 import { updateEvent } from "./actions";
 import { useRouter } from "next/navigation";
+import { AlertCircle } from "lucide-react";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 
 export function EditEventDialog({
   event,
@@ -35,12 +37,14 @@ export function EditEventDialog({
   const [eventData, setEventData] = useState<EventItem | null>(null);
   const [isMultiDay, setIsMultiDay] = useState(false);
   const [hasPairPricing, setHasPairPricing] = useState(false);
+  const [error, setError] = useState("");
   const router = useRouter();
 
   useEffect(() => {
     setEventData(event);
     setIsMultiDay(!!event?.event_end_date);
     setHasPairPricing(!!event?.event_pair_price);
+    setError("");
   }, [event]);
 
   if (!eventData) return null;
@@ -61,13 +65,28 @@ export function EditEventDialog({
           <p className="text-[12px] mt-1" style={{ color: '#666' }}>Update event details</p>
         </DialogHeader>
 
+        {error && (
+          <div className="mx-5 mt-4">
+            <Alert variant="destructive">
+              <AlertCircle />
+              <AlertTitle>Could not update event</AlertTitle>
+              <AlertDescription>{error}</AlertDescription>
+            </Alert>
+          </div>
+        )}
+
         <form
           onSubmit={async (e) => {
             e.preventDefault();
+            setError("");
             const formData = new FormData(e.target as HTMLFormElement);
-            await updateEvent(eventData.id, formData);
-            router.refresh();
-            onOpenChange(false);
+            const result = await updateEvent(eventData.id, formData);
+            if (result.success) {
+              router.refresh();
+              onOpenChange(false);
+            } else {
+              setError(result.error || "Failed to update event");
+            }
           }}
           className="p-5 space-y-4"
         >
