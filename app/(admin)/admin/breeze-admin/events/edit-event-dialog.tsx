@@ -121,10 +121,10 @@ export function EditEventDialog({
               <div className="space-y-1.5">
                 <Label className="text-[12px] font-medium" style={{ color: '#888' }} htmlFor="event_type">Type <span style={{ color: '#f87171' }}>*</span></Label>
                 <Select name="event_type" defaultValue={eventData.event_type || "Cultural"} disabled={isSubmitting}>
-                  <SelectTrigger className="h-8 text-[13px] rounded-md font-medium border border-[#383842] bg-[#18181c] text-[#f4f4f5]">
+                  <SelectTrigger className="h-8 text-[13px]">
                     <SelectValue placeholder="Select type" />
                   </SelectTrigger>
-                  <SelectContent className="border border-[#383842] bg-[#18181c] text-[#f4f4f5] shadow-2xl">
+                  <SelectContent>
                     <SelectItem value="Cultural">Cultural</SelectItem>
                     <SelectItem value="Technical">Technical</SelectItem>
                   </SelectContent>

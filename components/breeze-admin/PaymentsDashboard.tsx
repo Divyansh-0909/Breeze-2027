@@ -51,6 +51,13 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
   Sheet,
   SheetContent,
   SheetDescription,
@@ -876,27 +883,30 @@ export default function PaymentsDashboard({
     return (
       <>
         <form onSubmit={uploadStatement} className="mt-4 space-y-3">
-          <label className="block space-y-1 text-[12px] text-[#aaa]">
+          <div className="space-y-1 text-[12px] text-[#aaa]">
             <span className="block">Bank account</span>
-            <select
-              className={fieldClass}
-              value={accountId}
-              onChange={(event) => {
-                setAccountId(event.target.value);
+            <Select
+              value={accountId || undefined}
+              onValueChange={(nextValue) => {
+                setAccountId(nextValue);
                 setDraft(null);
                 setNormalized(null);
               }}
               required
             >
-              <option value="">Choose account</option>
-              {accounts.map((account) => (
-                <option key={account.id} value={account.id}>
-                  {account.label} · {account.bankName} · {account.accountLast4}
-                  {account.active ? " (Active)" : ""}
-                </option>
-              ))}
-            </select>
-          </label>
+              <SelectTrigger aria-label="Bank account" className="h-[34px]">
+                <SelectValue placeholder="Choose account" />
+              </SelectTrigger>
+              <SelectContent>
+                {accounts.map((account) => (
+                  <SelectItem key={account.id} value={account.id}>
+                    {account.label} · {account.bankName} · {account.accountLast4}
+                    {account.active ? " (Active)" : ""}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
 
           {!previewOnly && (
             <label className="block space-y-1 text-[12px] text-[#aaa]">
@@ -961,50 +971,66 @@ export default function PaymentsDashboard({
                   Match the bank&apos;s columns below before importing.
                 </p>
                 <div className="grid gap-2.5 sm:grid-cols-2">
-                  {(Object.keys(columns) as (keyof ColumnMap)[]).map((key) => (
-                    <label
-                      className="space-y-1 text-[11px] capitalize text-[#aaa]"
-                      key={key}
-                    >
-                      <span className="block">
-                        {key === "reference" ? "UTR / Bank reference" : key}
-                      </span>
-                      <select
-                        className={fieldClass}
-                        value={columns[key]}
-                        onChange={(event) => {
-                          setColumns((previous) => ({
-                            ...previous,
-                            [key]: Number(event.target.value),
-                          }));
-                          setNormalized(null);
-                          setExtractionConfirmed(false);
-                        }}
+                  {(Object.keys(columns) as (keyof ColumnMap)[]).map((key) => {
+                    const label =
+                      key === "reference" ? "UTR / Bank reference" : key;
+                    return (
+                      <div
+                        className="space-y-1 text-[11px] capitalize text-[#aaa]"
+                        key={key}
                       >
-                        <option value={-1}>Not in statement</option>
-                        {draft.headers.map((header, index) => (
-                          <option key={index} value={index}>
-                            {index + 1}. {header || "Unnamed column"}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
-                  ))}
-                  <label className="space-y-1 text-[11px] text-[#aaa]">
+                        <span className="block">{label}</span>
+                        <Select
+                          value={String(columns[key])}
+                          onValueChange={(nextValue) => {
+                            setColumns((previous) => ({
+                              ...previous,
+                              [key]: Number(nextValue),
+                            }));
+                            setNormalized(null);
+                            setExtractionConfirmed(false);
+                          }}
+                        >
+                          <SelectTrigger
+                            aria-label={label}
+                            className="h-[34px]"
+                          >
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="-1">Not in statement</SelectItem>
+                            {draft.headers.map((header, index) => (
+                              <SelectItem key={index} value={String(index)}>
+                                {index + 1}. {header || "Unnamed column"}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </div>
+                    );
+                  })}
+                  <div className="space-y-1 text-[11px] text-[#aaa]">
                     <span className="block">Date format</span>
-                    <select
-                      className={fieldClass}
+                    <Select
                       value={dateOrder}
-                      onChange={(event) => {
-                        setDateOrder(event.target.value as "DMY" | "MDY");
+                      onValueChange={(nextValue) => {
+                        setDateOrder(nextValue as "DMY" | "MDY");
                         setNormalized(null);
                         setExtractionConfirmed(false);
                       }}
                     >
-                      <option value="DMY">DD/MM/YYYY (India)</option>
-                      <option value="MDY">MM/DD/YYYY (US)</option>
-                    </select>
-                  </label>
+                      <SelectTrigger
+                        aria-label="Date format"
+                        className="h-[34px]"
+                      >
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="DMY">DD/MM/YYYY (India)</SelectItem>
+                        <SelectItem value="MDY">MM/DD/YYYY (US)</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
                 </div>
 
                 <div className="admin-squircle-card overflow-x-auto border border-[#1e1e1e]">

@@ -254,10 +254,10 @@ export default function EventsTable({
         <div className="flex items-center gap-2">
           <span className="text-[12px] font-medium" style={{ color: '#aaa' }}>Filter Club:</span>
           <Select value={selectedClub} onValueChange={setSelectedClub}>
-            <SelectTrigger className="h-8 min-w-[170px] text-[12px] rounded-md font-medium border border-[#383842] bg-[#18181c] text-[#f4f4f5]">
+            <SelectTrigger className="h-8 min-w-[170px] w-auto">
               <SelectValue placeholder="All Clubs" />
             </SelectTrigger>
-            <SelectContent className="max-h-[280px] border border-[#383842] bg-[#18181c] text-[#f4f4f5] shadow-2xl">
+            <SelectContent className="max-h-[280px]">
               <SelectItem value="all">
                 All Clubs ({baseEvents.length})
               </SelectItem>
