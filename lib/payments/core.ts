@@ -56,13 +56,23 @@ export function statementDate(value: string, order: "DMY" | "MDY" = "DMY"): Date
 }
 
 export function upiPaymentUrl(input: { upiId: string; payeeName: string; amount: string; reference: string }) {
-  if (!/^[\w.+-]{2,256}@[a-zA-Z][\w.-]{1,63}$/.test(input.upiId)) throw new Error("Invalid receiving UPI ID.");
+  const upiId = input.upiId.trim();
+  const payeeName = input.payeeName.trim();
+  if (!/^[\w.+-]{2,256}@[a-zA-Z][\w.-]{1,63}$/.test(upiId)) throw new Error("Invalid receiving UPI ID.");
+  if (!payeeName) throw new Error("Invalid payee name.");
   if (!/^BZ27[A-HJ-NP-Z2-9]{10}$/.test(input.reference)) throw new Error("Invalid payment reference.");
   const paise = moneyToPaise(input.amount);
   const amount = `${paise / BigInt(100)}.${(paise % BigInt(100)).toString().padStart(2, "0")}`;
-  // Personal-account QR: do not fabricate merchant codes, signatures, or bank transaction IDs.
-  const params = new URLSearchParams({ pa: input.upiId, pn: input.payeeName, am: amount, cu: "INR", tn: `BREEZE ${input.reference}`, tr: input.reference });
-  return `upi://pay?${params.toString()}`;
+  // Personal P2P QR: omit tr/mc/mode/purpose/sign so apps do not treat personal accounts as unverified merchant links,
+  // and encode spaces with %20 (RFC 3986) rather than "+" for iOS/Android UPI URI parsers.
+  const entries: [string, string][] = [
+    ["pa", upiId],
+    ["pn", payeeName],
+    ["am", amount],
+    ["cu", "INR"],
+    ["tn", `BREEZE ${input.reference}`],
+  ];
+  return `upi://pay?${entries.map(([key, value]) => `${encodeURIComponent(key)}=${encodeURIComponent(value)}`).join("&")}`;
 }
 
 export const sha256 = (value: string | Uint8Array) => createHash("sha256").update(value).digest("hex");

@@ -4,6 +4,13 @@ import { useEffect, useState } from "react";
 import QRCode from "qrcode";
 import Link from "next/link";
 import Image from "next/image";
+import {
+  detectUpiPlatform,
+  parseUpiPaymentDetails,
+  upiAppPaymentLinks,
+  withoutPrefilledAmount,
+  type UpiPlatform,
+} from "@/lib/payments/upi-links";
 
 export type CheckoutProps = {
   token: string; amount: string; reference: string | null; prepared: boolean;
@@ -32,15 +39,25 @@ export function CheckoutForm(props: CheckoutProps) {
   const [bankReference, setBankReference] = useState("");
   const [proof, setProof] = useState<File | null>(null);
   const [readingProof, setReadingProof] = useState(false);
-  useEffect(() => { setReady(true); }, []);
+  const [upiPlatform, setUpiPlatform] = useState<UpiPlatform>("other");
+  const [fallbackUrl, setFallbackUrl] = useState<string | undefined>(undefined);
+  const [openAmountMode, setOpenAmountMode] = useState(false);
+  const [copiedField, setCopiedField] = useState("");
+  useEffect(() => {
+    setReady(true);
+    setUpiPlatform(detectUpiPlatform(navigator.userAgent, navigator.maxTouchPoints));
+    setFallbackUrl(`${window.location.origin}${window.location.pathname}${window.location.search}#qr-fallback`);
+  }, []);
+
+  const activePaymentUrl = !props.preview && paymentUrl && openAmountMode ? withoutPrefilledAmount(paymentUrl) : paymentUrl;
 
   useEffect(() => {
-    if (!prepared || !paymentUrl) return;
+    if (!prepared || !activePaymentUrl) return;
     let alive = true;
-    QRCode.toDataURL(props.preview ? "https://example.invalid/breeze-preview" : paymentUrl, { width: 300, margin: 3, errorCorrectionLevel: "M" })
+    QRCode.toDataURL(props.preview ? "https://example.invalid/breeze-preview" : activePaymentUrl, { width: 300, margin: 3, errorCorrectionLevel: "M" })
       .then(url => { if (alive) setQr(url); }).catch(() => { if (alive) setError("QR could not be displayed. Refresh the page or contact the team."); });
     return () => { alive = false; };
-  }, [prepared, paymentUrl, props.preview]);
+  }, [prepared, activePaymentUrl, props.preview]);
 
   useEffect(() => {
     if (!prepared || props.preview) return;
@@ -109,6 +126,18 @@ export function CheckoutForm(props: CheckoutProps) {
     finally { setBusy(false); }
   }
 
+  async function copyManualField(label: string, value: string) {
+    try {
+      await navigator.clipboard.writeText(value);
+      setCopiedField(label);
+      window.setTimeout(() => setCopiedField(""), 2000);
+    } catch {
+      setError("Could not copy automatically. Select and copy the value manually.");
+    }
+  }
+
+  const appLinks = !props.preview && activePaymentUrl ? upiAppPaymentLinks(activePaymentUrl, upiPlatform, fallbackUrl) : [];
+  const manualDetails = !props.preview && paymentUrl ? parseUpiPaymentDetails(paymentUrl) : null;
   const approved = status === "APPROVED" || status === "APPROVED_REVIEW_REQUIRED", rejected = status === "REJECTED";
   return (
     <section className="mx-auto max-w-2xl px-5 py-12 text-white">
@@ -149,11 +178,80 @@ export function CheckoutForm(props: CheckoutProps) {
             </div>
             {approved ? <div><p className="mb-5">{status === "APPROVED_REVIEW_REQUIRED" ? "The team is checking a bank update. Please do not pay again; contact the team if you need help." : "Your registration is confirmed. Keep your receipt for entry."}</p>{!props.preview && <Link className={buttonClass + " inline-block"} href={`/reciept/${props.token}`}>View receipt</Link>}</div> : rejected ? <p>Please contact the Breeze team before making another payment.</p> : paymentUrl ? (
               <>
-                <p className="text-center text-sm text-white/70">Pay to <strong className="text-white">{props.payeeName || "Sample recipient"}</strong></p>
-                <p className="mb-4 break-all text-center text-sm">{props.upiId || "demo@invalid"}</p>
-                {qr && <Image src={qr} alt={props.preview ? "Non-payment preview QR" : "UPI QR for this order"} width={300} height={300} unoptimized className="mx-auto rounded-xl bg-white" />}
-                <p className="mt-4 text-center text-sm text-white/70">Check the recipient and amount in your UPI app. Keep the note <strong className="text-white">BREEZE {reference}</strong>.</p>
-                {!props.preview && <a href={paymentUrl} className="mt-5 block rounded-xl border border-[#ffbc00] px-5 py-3 text-center text-[#ffbc00]">Open UPI app on this phone</a>}
+                <div id="qr-fallback" className="scroll-mt-24">
+                  <p className="text-center text-sm text-white/70">Pay to <strong className="text-white">{manualDetails?.payeeName || props.payeeName || "Sample recipient"}</strong></p>
+                  <p className="mb-4 break-all text-center text-sm">{manualDetails?.upiId || props.upiId || "demo@invalid"}</p>
+                  {!props.preview && upiPlatform === "ios" && (
+                    <p className="mb-4 text-center text-sm text-white/70">
+                      For Paytm on iPhone, screenshot this QR, open <strong className="text-white">Scan &amp; Pay</strong> in Paytm and choose it from your gallery — or pay manually by UPI ID below.
+                    </p>
+                  )}
+                  {qr && <Image src={qr} alt={props.preview ? "Non-payment preview QR" : openAmountMode ? "Open-amount UPI QR for this order" : "UPI QR for this order"} width={300} height={300} unoptimized className="mx-auto rounded-xl bg-white" />}
+                  <p className="mt-4 text-center text-sm text-white/70">
+                    {openAmountMode
+                      ? <>Enter <strong className="text-white">₹{manualDetails?.amount || props.amount}</strong> in your UPI app. Keep the note <strong className="text-white">BREEZE {reference}</strong>.</>
+                      : <>Check the recipient and amount in your UPI app. Keep the note <strong className="text-white">BREEZE {reference}</strong>.</>}
+                  </p>
+                  {!props.preview && (
+                    <div className="mt-3 text-center">
+                      <button
+                        type="button"
+                        onClick={() => setOpenAmountMode(mode => !mode)}
+                        className="text-xs text-[#ffbc00] underline hover:opacity-80"
+                      >
+                        {openAmountMode
+                          ? `Switch back to prefilled ₹${manualDetails?.amount || props.amount} QR`
+                          : "Seeing a \"UPI risk policy\" error? Switch QR to manual amount"}
+                      </button>
+                    </div>
+                  )}
+                </div>
+                {!props.preview && appLinks.length > 0 && (
+                  <div className="mt-5 rounded-xl border border-white/15 bg-black/20 p-4" aria-label="Choose UPI app">
+                    <p className="mb-3 text-sm font-medium text-[#ffbc00]">Choose UPI app</p>
+                    <div className="grid grid-cols-2 gap-3">
+                      {appLinks.map(app => (
+                        <a
+                          key={app.id}
+                          href={app.href}
+                          className="rounded-xl border border-[#ffbc00]/70 px-4 py-3 text-center text-sm font-medium text-[#ffbc00] transition hover:bg-[#ffbc00]/10"
+                        >
+                          {app.label}
+                        </a>
+                      ))}
+                    </div>
+                    <p className="mt-3 text-xs text-white/60">Use the QR above for other UPI apps, or if an app blocks direct links.</p>
+                  </div>
+                )}
+                {!props.preview && manualDetails && (
+                  <details className="mt-4 rounded-xl border border-white/15 bg-black/20 p-4">
+                    <summary className="cursor-pointer text-sm font-medium text-white">Pay manually by UPI ID (backup if links or QR are blocked)</summary>
+                    <p className="mt-2 text-xs text-white/70">
+                      Open your UPI app → <strong className="text-white">Pay to UPI ID</strong>, send <strong className="text-white">₹{manualDetails.amount}</strong>, and paste the exact note so bank matching confirms your order.
+                    </p>
+                    <div className="mt-3 space-y-2 text-xs">
+                      {[
+                        ["UPI ID", manualDetails.upiId],
+                        ["Amount (INR)", manualDetails.amount],
+                        ["Order Note", manualDetails.note],
+                      ].map(([label, value]) => (
+                        <div key={label} className="flex items-center justify-between gap-2 rounded-lg bg-black/25 px-3 py-2">
+                          <div className="min-w-0">
+                            <span className="block text-[11px] text-white/50">{label}</span>
+                            <span className="block break-all font-mono text-white">{value}</span>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => void copyManualField(label, value)}
+                            className="shrink-0 rounded border border-white/25 px-2.5 py-1 text-white hover:bg-white/10"
+                          >
+                            {copiedField === label ? "Copied!" : "Copy"}
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  </details>
+                )}
                 <form onSubmit={reportPayment} className="mt-7 space-y-4">
                   <details className="rounded-xl border border-white/15 p-4" open={!props.noteVerified}>
                     <summary className="cursor-pointer font-medium">Add a bank reference or receipt</summary>

@@ -8,13 +8,23 @@ const reference = "BZ27ABCDEFGHJK";
 const order: MatchOrder = { token: "order", paymentAccountId: "account-a", paymentReference: reference, claimedBankReference: null, amount: BigInt(800), created_at: new Date("2026-01-05T10:00:00Z"), approved: false, rejected: false };
 const credit: MatchCredit = { id: "credit", accountId: "account-a", bankReference: "612345678901", amountPaise: BigInt(80000), direction: "CREDIT", description: `UPI BREEZE ${reference}`, orderReferences: [reference], conflict: false, bookedAt: new Date("2026-01-05"), reviewed: true, matchedToken: null };
 
-test("UPI QR preserves recipient, amount, and public order code without exposing the private checkout token", () => {
-  const url = new URL(upiPaymentUrl({ upiId: "recipient@bank", payeeName: "Test Person", amount: "800", reference }));
+test("UPI QR preserves recipient, amount, and public order code with %20 encoding and without tr or fake merchant tags", () => {
+  const raw = upiPaymentUrl({ upiId: "recipient@bank", payeeName: "Test Person", amount: "800", reference });
+  assert.equal(raw.includes("+"), false);
+  assert.ok(raw.includes("pn=Test%20Person"));
+  assert.ok(raw.includes(`tn=BREEZE%20${reference}`));
+  const url = new URL(raw);
   assert.equal(url.searchParams.get("am"), "800.00");
+  assert.equal(url.searchParams.get("cu"), "INR");
   assert.equal(url.searchParams.get("tn"), `BREEZE ${reference}`);
-  assert.equal(url.searchParams.get("tr"), reference);
   assert.equal(url.searchParams.get("pa"), "recipient@bank");
-  assert.equal(url.searchParams.has("mc"), false);
+  assert.equal(url.searchParams.get("pn"), "Test Person");
+  for (const omitted of ["tr", "mc", "mode", "purpose", "sign"]) {
+    assert.equal(url.searchParams.has(omitted), false);
+  }
+  assert.throws(() => upiPaymentUrl({ upiId: "bad", payeeName: "Test Person", amount: "800", reference }));
+  assert.throws(() => upiPaymentUrl({ upiId: "recipient@bank", payeeName: "   ", amount: "800", reference }));
+  assert.throws(() => upiPaymentUrl({ upiId: "recipient@bank", payeeName: "Test Person", amount: "800", reference: "BAD" }));
 });
 test("references cannot be guessed from amounts or silently shortened", () => {
   assert.deepEqual(orderReferences(`UPI/${reference}/612345678901`), [reference]);
