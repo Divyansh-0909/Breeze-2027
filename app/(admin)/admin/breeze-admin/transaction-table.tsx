@@ -16,13 +16,13 @@ import { AlertCircle, AlertTriangle, Check, CheckCircle2, X } from "lucide-react
 import { useState } from "react";
 import { Alert, AlertAction, AlertDescription, AlertTitle } from "@/components/ui/alert";
 
-export type TransactionTab = "pending" | "approved" | "rejected";
+export type TransactionTab = "approved" | "pending" | "rejected";
 
 export default function TransactionTable({
   pendingTransactions,
   approvedTransactions,
   rejectedTransactions,
-  initialTab = "pending",
+  initialTab = "approved",
   eventMap,
   merchMap,
 }: {
@@ -78,8 +78,8 @@ export default function TransactionTable({
     count: number;
     badgeColor: string;
   }[] = [
-    { id: "pending", label: "Pending", count: pendingTransactions.length, badgeColor: "#fbbf24" },
     { id: "approved", label: "Approved", count: approvedTransactions.length, badgeColor: "#34d399" },
+    { id: "pending", label: "Pending", count: pendingTransactions.length, badgeColor: "#fbbf24" },
     { id: "rejected", label: "Rejected", count: rejectedTransactions.length, badgeColor: "#f87171" },
   ];
 

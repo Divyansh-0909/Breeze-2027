@@ -133,10 +133,10 @@ export default function AddEvent({ curr_club }: { curr_club: Roles }) {
           <div className="space-y-1.5">
             <label className="text-[12px] font-medium" style={{ color: '#aaa' }}>Event Type</label>
             <Select value={eventType} onValueChange={setEventType}>
-              <SelectTrigger className="h-9 text-[13px] rounded-md font-medium border border-[#383842] bg-[#18181c] text-[#f4f4f5]">
+              <SelectTrigger className="h-9 text-[13px]">
                 <SelectValue placeholder="Select type" />
               </SelectTrigger>
-              <SelectContent className="border border-[#383842] bg-[#18181c] text-[#f4f4f5] shadow-2xl">
+              <SelectContent>
                 <SelectItem value="Cultural">Cultural</SelectItem>
                 <SelectItem value="Technical">Technical</SelectItem>
               </SelectContent>

@@ -51,6 +51,13 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
   Sheet,
   SheetContent,
   SheetDescription,
@@ -83,6 +90,7 @@ type Order = {
   bankReference?: string;
   approved: boolean;
   rejected: boolean;
+  paymentAccountId?: string | null;
   paymentAccount?: { label: string };
   paymentEmails: { kind: string; status: string; attempts: number }[];
   paymentAudits: { action: string; createdAt: string }[];
@@ -152,6 +160,7 @@ const primaryButtonClass =
   "admin-squircle-sm inline-flex items-center justify-center gap-1.5 bg-[#e5e5e5] px-3.5 py-1.5 text-[12px] font-medium text-[#0a0a0a] transition-colors hover:bg-[#d4d4d4] disabled:cursor-not-allowed disabled:opacity-40";
 const secondaryButtonClass =
   "admin-squircle-sm inline-flex items-center justify-center gap-1.5 border border-[#262626] bg-[#1a1a1a] px-3 py-1.5 text-[12px] font-medium text-[#d4d4d4] transition-colors hover:border-[#333] hover:bg-[#222] disabled:cursor-not-allowed disabled:opacity-40";
+const ALL_ACCOUNTS_OPTION = "__all__";
 const panelClass =
   "admin-squircle-panel min-w-0 border border-[#1e1e1e] bg-[#141414] p-5";
 
@@ -175,6 +184,7 @@ const sampleOrder: Order = {
   paymentStatus: "AWAITING_STATEMENT",
   approved: false,
   rejected: false,
+  paymentAccountId: sampleAccount.id,
   paymentAccount: { label: sampleAccount.label },
   paymentEmails: [],
   paymentAudits: [],
@@ -227,9 +237,8 @@ export default function PaymentsDashboard({
   const [accountId, setAccountId] = useState(
     previewOnly ? sampleAccount.id : ""
   );
-  const [recheckAccountId, setRecheckAccountId] = useState(
-    previewOnly ? sampleAccount.id : ""
-  );
+  const [recheckAccountId, setRecheckAccountId] =
+    useState<string>(ALL_ACCOUNTS_OPTION);
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
   const [notice, setNotice] = useState<NoticeState | null>(null);
@@ -275,15 +284,18 @@ export default function PaymentsDashboard({
     setStatements(paymentData.statements);
     setJevConfigured(paymentData.jevConfigured);
     setJevModel(paymentData.jevModel ?? null);
-    const fallbackAccountId =
-      loadedAccounts.find((a) => a.active)?.id || loadedAccounts[0]?.id || "";
     setAccountId((current) => {
       if (current && loadedAccounts.some((a) => a.id === current)) return current;
       return loadedAccounts.find((a) => a.active)?.id || "";
     });
     setRecheckAccountId((current) => {
-      if (current && loadedAccounts.some((a) => a.id === current)) return current;
-      return fallbackAccountId;
+      if (
+        current === ALL_ACCOUNTS_OPTION ||
+        loadedAccounts.some((a) => a.id === current)
+      ) {
+        return current;
+      }
+      return ALL_ACCOUNTS_OPTION;
     });
   }, [previewOnly, request]);
 
@@ -536,7 +548,11 @@ export default function PaymentsDashboard({
     }
   }
 
-  async function runMatching(id: string) {
+  async function runMatching(accountIds: string | string[]) {
+    const ids = (Array.isArray(accountIds) ? accountIds : [accountIds]).filter(
+      Boolean
+    );
+    if (ids.length === 0) return;
     if (previewOnly) {
       setNotice({
         variant: "info",
@@ -546,34 +562,39 @@ export default function PaymentsDashboard({
       });
       return;
     }
-    let afterToken: string | undefined,
-      approved = 0,
+    let approved = 0,
       review = 0,
       waiting = 0,
-      jevNote = "";
-    do {
-      const result = await post("/api/breeze-admin/payments", {
-        action: "reconcile",
-        accountId: id,
-        afterToken,
-      });
-      approved += result.approved;
-      review += result.review;
-      waiting += result.waiting;
-      setNotice({
-        variant: "info",
-        title: "Checking matches",
-        message: `${approved} approved · ${review} need manual review · ${waiting} still waiting for statement`,
-      });
-      afterToken = result.hasMore ? result.nextCursor : undefined;
-      if (result.jev) {
-        jevNote = result.jev.error
-          ? ` ${activeAssistant} suggestions paused: ${result.jev.error}`
-          : result.jev.labelled
-            ? ` ${activeAssistant} added suggestions for ${result.jev.labelled} review entr${result.jev.labelled === 1 ? "y" : "ies"}.`
-            : "";
-      }
-    } while (afterToken);
+      jevLabelled = 0,
+      jevError = "";
+    for (const targetAccountId of ids) {
+      let afterToken: string | undefined;
+      do {
+        const result = await post("/api/breeze-admin/payments", {
+          action: "reconcile",
+          accountId: targetAccountId,
+          afterToken,
+        });
+        approved += result.approved;
+        review += result.review;
+        waiting += result.waiting;
+        setNotice({
+          variant: "info",
+          title: "Checking matches",
+          message: `${approved} approved · ${review} need manual review · ${waiting} still waiting for statement`,
+        });
+        afterToken = result.hasMore ? result.nextCursor : undefined;
+        if (result.jev) {
+          if (result.jev.error) jevError = result.jev.error;
+          else if (result.jev.labelled) jevLabelled += result.jev.labelled;
+        }
+      } while (afterToken);
+    }
+    const jevNote = jevError
+      ? ` ${activeAssistant} suggestions paused: ${jevError}`
+      : jevLabelled > 0
+        ? ` ${activeAssistant} added suggestions for ${jevLabelled} review entr${jevLabelled === 1 ? "y" : "ies"}.`
+        : "";
     const email = await post("/api/breeze-admin/payments", {
       action: "emails",
     });
@@ -645,6 +666,10 @@ export default function PaymentsDashboard({
     (account) => account.id === (draft?.accountId || accountId)
   );
   const activeAccount = accounts.find((account) => account.active);
+  const selectedRecheckAccount =
+    recheckAccountId === ALL_ACCOUNTS_OPTION
+      ? null
+      : accounts.find((account) => account.id === recheckAccountId) || null;
   const awaitingCount = orders.filter(
     (order) => !order.approved && !order.rejected
   ).length;
@@ -652,7 +677,23 @@ export default function PaymentsDashboard({
     order.paymentStatus.includes("REVIEW")
   ).length;
   const approvedCount = orders.filter((order) => order.approved).length;
-  const visibleOrders = orders.filter(
+  const accountOrders = selectedRecheckAccount
+    ? orders.filter((order) =>
+        order.paymentAccountId
+          ? order.paymentAccountId === selectedRecheckAccount.id
+          : order.paymentAccount?.label === selectedRecheckAccount.label
+      )
+    : orders;
+  const queueAwaitingCount = accountOrders.filter(
+    (order) => !order.approved && !order.rejected
+  ).length;
+  const queueReviewCount = accountOrders.filter((order) =>
+    order.paymentStatus.includes("REVIEW")
+  ).length;
+  const queueApprovedCount = accountOrders.filter(
+    (order) => order.approved
+  ).length;
+  const visibleOrders = accountOrders.filter(
     (order) =>
       filter === "ALL" ||
       (filter === "REVIEW"
@@ -668,17 +709,27 @@ export default function PaymentsDashboard({
     count: number;
     accent: string;
   }[] = [
-    { key: "ALL", label: "All", count: orders.length, accent: "#e5e5e5" },
-    { key: "PENDING", label: "Pending", count: awaitingCount, accent: "#fbbf24" },
-    { key: "REVIEW", label: "Review", count: reviewCount, accent: "#f87171" },
-    { key: "APPROVED", label: "Approved", count: approvedCount, accent: "#34d399" },
+    { key: "ALL", label: "All", count: accountOrders.length, accent: "#e5e5e5" },
+    {
+      key: "PENDING",
+      label: "Pending",
+      count: queueAwaitingCount,
+      accent: "#fbbf24",
+    },
+    {
+      key: "REVIEW",
+      label: "Review",
+      count: queueReviewCount,
+      accent: "#f87171",
+    },
+    {
+      key: "APPROVED",
+      label: "Approved",
+      count: queueApprovedCount,
+      accent: "#34d399",
+    },
   ];
 
-  const selectedRecheckAccount =
-    accounts.find((account) => account.id === recheckAccountId) ||
-    activeAccount ||
-    accounts[0] ||
-    null;
   const selectedOrder =
     orders.find((order) => order.token === selectedOrderToken) ?? null;
 
@@ -832,27 +883,30 @@ export default function PaymentsDashboard({
     return (
       <>
         <form onSubmit={uploadStatement} className="mt-4 space-y-3">
-          <label className="block space-y-1 text-[12px] text-[#aaa]">
+          <div className="space-y-1 text-[12px] text-[#aaa]">
             <span className="block">Bank account</span>
-            <select
-              className={fieldClass}
-              value={accountId}
-              onChange={(event) => {
-                setAccountId(event.target.value);
+            <Select
+              value={accountId || undefined}
+              onValueChange={(nextValue) => {
+                setAccountId(nextValue);
                 setDraft(null);
                 setNormalized(null);
               }}
               required
             >
-              <option value="">Choose account</option>
-              {accounts.map((account) => (
-                <option key={account.id} value={account.id}>
-                  {account.label} · {account.bankName} · {account.accountLast4}
-                  {account.active ? " (Active)" : ""}
-                </option>
-              ))}
-            </select>
-          </label>
+              <SelectTrigger aria-label="Bank account" className="h-[34px]">
+                <SelectValue placeholder="Choose account" />
+              </SelectTrigger>
+              <SelectContent>
+                {accounts.map((account) => (
+                  <SelectItem key={account.id} value={account.id}>
+                    {account.label} · {account.bankName} · {account.accountLast4}
+                    {account.active ? " (Active)" : ""}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
 
           {!previewOnly && (
             <label className="block space-y-1 text-[12px] text-[#aaa]">
@@ -917,50 +971,66 @@ export default function PaymentsDashboard({
                   Match the bank&apos;s columns below before importing.
                 </p>
                 <div className="grid gap-2.5 sm:grid-cols-2">
-                  {(Object.keys(columns) as (keyof ColumnMap)[]).map((key) => (
-                    <label
-                      className="space-y-1 text-[11px] capitalize text-[#aaa]"
-                      key={key}
-                    >
-                      <span className="block">
-                        {key === "reference" ? "UTR / Bank reference" : key}
-                      </span>
-                      <select
-                        className={fieldClass}
-                        value={columns[key]}
-                        onChange={(event) => {
-                          setColumns((previous) => ({
-                            ...previous,
-                            [key]: Number(event.target.value),
-                          }));
-                          setNormalized(null);
-                          setExtractionConfirmed(false);
-                        }}
+                  {(Object.keys(columns) as (keyof ColumnMap)[]).map((key) => {
+                    const label =
+                      key === "reference" ? "UTR / Bank reference" : key;
+                    return (
+                      <div
+                        className="space-y-1 text-[11px] capitalize text-[#aaa]"
+                        key={key}
                       >
-                        <option value={-1}>Not in statement</option>
-                        {draft.headers.map((header, index) => (
-                          <option key={index} value={index}>
-                            {index + 1}. {header || "Unnamed column"}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
-                  ))}
-                  <label className="space-y-1 text-[11px] text-[#aaa]">
+                        <span className="block">{label}</span>
+                        <Select
+                          value={String(columns[key])}
+                          onValueChange={(nextValue) => {
+                            setColumns((previous) => ({
+                              ...previous,
+                              [key]: Number(nextValue),
+                            }));
+                            setNormalized(null);
+                            setExtractionConfirmed(false);
+                          }}
+                        >
+                          <SelectTrigger
+                            aria-label={label}
+                            className="h-[34px]"
+                          >
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="-1">Not in statement</SelectItem>
+                            {draft.headers.map((header, index) => (
+                              <SelectItem key={index} value={String(index)}>
+                                {index + 1}. {header || "Unnamed column"}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </div>
+                    );
+                  })}
+                  <div className="space-y-1 text-[11px] text-[#aaa]">
                     <span className="block">Date format</span>
-                    <select
-                      className={fieldClass}
+                    <Select
                       value={dateOrder}
-                      onChange={(event) => {
-                        setDateOrder(event.target.value as "DMY" | "MDY");
+                      onValueChange={(nextValue) => {
+                        setDateOrder(nextValue as "DMY" | "MDY");
                         setNormalized(null);
                         setExtractionConfirmed(false);
                       }}
                     >
-                      <option value="DMY">DD/MM/YYYY (India)</option>
-                      <option value="MDY">MM/DD/YYYY (US)</option>
-                    </select>
-                  </label>
+                      <SelectTrigger
+                        aria-label="Date format"
+                        className="h-[34px]"
+                      >
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="DMY">DD/MM/YYYY (India)</SelectItem>
+                        <SelectItem value="MDY">MM/DD/YYYY (US)</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
                 </div>
 
                 <div className="admin-squircle-card overflow-x-auto border border-[#1e1e1e]">
@@ -1472,21 +1542,33 @@ export default function PaymentsDashboard({
               <div className="mt-3.5 flex shrink-0 flex-wrap items-center justify-between gap-2.5">
                 <div className="flex w-full items-center gap-2 sm:w-auto">
                   <Combobox
-                    value={selectedRecheckAccount?.id || ""}
+                    value={recheckAccountId}
                     onValueChange={setRecheckAccountId}
-                    disabled={Boolean(busy) || accounts.length === 0}
+                    disabled={Boolean(busy)}
                     className="min-w-0 flex-1 sm:w-[260px] sm:flex-none"
                   >
-                    <ComboboxTrigger aria-label="Select account to recheck">
-                      <ComboboxValue placeholder="Select receiving account">
+                    <ComboboxTrigger aria-label="Filter queue by account">
+                      <ComboboxValue placeholder="All accounts">
                         {selectedRecheckAccount
                           ? `${selectedRecheckAccount.label} · ${selectedRecheckAccount.accountLast4}`
-                          : undefined}
+                          : "All accounts"}
                       </ComboboxValue>
                     </ComboboxTrigger>
                     <ComboboxContent>
                       <ComboboxInput placeholder="Search account…" />
                       <ComboboxList>
+                        <ComboboxItem
+                          value={ALL_ACCOUNTS_OPTION}
+                          keywords="all accounts show all"
+                          className="border-b border-[#1e1e1e] pb-2 mb-1"
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span>All accounts</span>
+                            <span className="font-mono text-[10px] text-[#777]">
+                              {orders.length}
+                            </span>
+                          </div>
+                        </ComboboxItem>
                         {accounts.map((account) => (
                           <ComboboxItem
                             key={account.id}
@@ -1518,13 +1600,17 @@ export default function PaymentsDashboard({
                   <button
                     type="button"
                     className={secondaryButtonClass}
-                    disabled={Boolean(busy) || !selectedRecheckAccount}
+                    title={
+                      selectedRecheckAccount
+                        ? `Re-match pending orders for ${selectedRecheckAccount.label}`
+                        : "Re-match pending orders across all accounts"
+                    }
+                    disabled={Boolean(busy) || accounts.length === 0}
                     onClick={() => {
-                      if (selectedRecheckAccount) {
-                        void runAction(() =>
-                          runMatching(selectedRecheckAccount.id)
-                        );
-                      }
+                      const targetIds = selectedRecheckAccount
+                        ? selectedRecheckAccount.id
+                        : accounts.map((a) => a.id);
+                      void runAction(() => runMatching(targetIds));
                     }}
                   >
                     <RefreshCw className="h-3.5 w-3.5" />
@@ -1612,16 +1698,16 @@ export default function PaymentsDashboard({
                             >
                               <td className="px-4 py-3">
                                 <p
-                                  className="font-mono text-[13px] font-medium"
+                                  className="text-[13px] font-medium"
                                   style={{ color: "#e5e5e5" }}
                                 >
-                                  {order.paymentReference || "Legacy order"}
+                                  {order.name}
                                 </p>
                                 <p
-                                  className="mt-0.5 text-[12px]"
+                                  className="mt-0.5 font-mono text-[12px]"
                                   style={{ color: "#888" }}
                                 >
-                                  {order.name}
+                                  {order.paymentReference || "Legacy order"}
                                 </p>
                               </td>
                               <td
@@ -1671,8 +1757,11 @@ export default function PaymentsDashboard({
                 style={{ color: "#555" }}
               >
                 <span>
-                  Showing {visibleOrders.length} of {orders.length} order
-                  {orders.length === 1 ? "" : "s"}
+                  Showing {visibleOrders.length} of {accountOrders.length} order
+                  {accountOrders.length === 1 ? "" : "s"}
+                  {selectedRecheckAccount
+                    ? ` · ${selectedRecheckAccount.label}`
+                    : ""}
                 </span>
                 <span>Newest first</span>
               </div>
@@ -2137,7 +2226,7 @@ export default function PaymentsDashboard({
                     !previewOnly && (
                       <Link
                         className={secondaryButtonClass}
-                        href="/admin/breeze-admin"
+                        href="/admin/breeze-admin?tab=pending"
                       >
                         Review payment proof
                       </Link>

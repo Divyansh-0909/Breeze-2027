@@ -155,10 +155,10 @@ export default function UsersPage() {
                   Club <span style={{ color: '#f87171' }}>*</span>
                 </Label>
                 <Select value={newRole} onValueChange={setNewRole}>
-                  <SelectTrigger className="h-9 text-[13px] rounded-md font-medium border border-[#383842] bg-[#18181c] text-[#f4f4f5]">
+                  <SelectTrigger className="h-9 text-[13px]">
                     <SelectValue placeholder="Select club" />
                   </SelectTrigger>
-                  <SelectContent className="max-h-[280px] border border-[#383842] bg-[#18181c] text-[#f4f4f5] shadow-2xl">
+                  <SelectContent className="max-h-[280px]">
                     {ALL_CLUBS.map((club) => (
                       <SelectItem key={club.id} value={club.club_name}>
                         {club.label}

@@ -3,8 +3,8 @@ import TransactionTable, { type TransactionTab } from "./transaction-table";
 import { DatabaseConnectingAlert } from "@/components/breeze-admin/AdminStatusStates";
 
 function parseInitialTab(tab?: string): TransactionTab {
-  if (tab === "approved" || tab === "rejected") return tab;
-  return "pending";
+  if (tab === "pending" || tab === "rejected") return tab;
+  return "approved";
 }
 
 export default async function Page({
@@ -68,20 +68,20 @@ export default async function Page({
             Transactions
           </h1>
           <p className="text-[13px] mt-0.5" style={{ color: '#666' }}>
-            Review and manage pending, approved, and rejected transactions
+            Review and manage approved, pending, and rejected transactions
           </p>
         </div>
 
         {/* Stats */}
         <div className="admin-squircle-card flex flex-wrap items-center gap-6 mb-6 px-4 py-3" style={{ background: '#141414', border: '1px solid #1e1e1e' }}>
           <div>
-            <p className="text-[11px] font-medium uppercase tracking-wider" style={{ color: '#555' }}>Pending</p>
-            <p className="text-[20px] font-semibold" style={{ color: '#fbbf24' }}>{pendingTransactions.length}</p>
+            <p className="text-[11px] font-medium uppercase tracking-wider" style={{ color: '#555' }}>Approved</p>
+            <p className="text-[20px] font-semibold" style={{ color: '#34d399' }}>{approvedTransactions.length}</p>
           </div>
           <div className="w-px h-8" style={{ background: '#1e1e1e' }} />
           <div>
-            <p className="text-[11px] font-medium uppercase tracking-wider" style={{ color: '#555' }}>Approved</p>
-            <p className="text-[20px] font-semibold" style={{ color: '#34d399' }}>{approvedTransactions.length}</p>
+            <p className="text-[11px] font-medium uppercase tracking-wider" style={{ color: '#555' }}>Pending</p>
+            <p className="text-[20px] font-semibold" style={{ color: '#fbbf24' }}>{pendingTransactions.length}</p>
           </div>
           <div className="w-px h-8" style={{ background: '#1e1e1e' }} />
           <div>

@@ -163,10 +163,10 @@ export default function AddEvent({ clubs }: { clubs: Club[] }) {
             <div className="space-y-1.5">
               <label className="text-[12px] font-medium" style={{ color: '#aaa' }}>Organizing Club <span style={{ color: '#f87171' }}>*</span></label>
               <Select value={selectedClub} onValueChange={setSelectedClub} disabled={isSubmitting}>
-                <SelectTrigger className="h-9 text-[13px] rounded-md font-medium border border-[#383842] bg-[#18181c] text-[#f4f4f5]">
+                <SelectTrigger className="h-9 text-[13px]">
                   <SelectValue placeholder="Select a club" />
                 </SelectTrigger>
-                <SelectContent className="max-h-[280px] border border-[#383842] bg-[#18181c] text-[#f4f4f5] shadow-2xl">
+                <SelectContent className="max-h-[280px]">
                   {clubs.map((club) => (
                     <SelectItem key={club.id} value={club.club_name}>
                       {club.label || club.club_name}
@@ -207,10 +207,10 @@ export default function AddEvent({ clubs }: { clubs: Club[] }) {
             <div className="space-y-1.5">
               <label className="text-[12px] font-medium" style={{ color: '#aaa' }}>Event Type <span style={{ color: '#f87171' }}>*</span></label>
               <Select value={eventType} onValueChange={setEventType} disabled={isSubmitting}>
-                <SelectTrigger className="h-9 text-[13px] rounded-md font-medium border border-[#383842] bg-[#18181c] text-[#f4f4f5]">
+                <SelectTrigger className="h-9 text-[13px]">
                   <SelectValue placeholder="Select type" />
                 </SelectTrigger>
-                <SelectContent className="border border-[#383842] bg-[#18181c] text-[#f4f4f5] shadow-2xl">
+                <SelectContent>
                   <SelectItem value="Cultural">Cultural</SelectItem>
                   <SelectItem value="Technical">Technical</SelectItem>
                 </SelectContent>

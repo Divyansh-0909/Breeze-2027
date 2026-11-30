@@ -40,9 +40,13 @@ async function main() {
     await page.goto(`${base}/payments/admin-preview`, { waitUntil: "domcontentloaded" });
     await page.getByRole("heading", { name: "Bank statement matching" }).waitFor();
     assert.equal(await page.getByText("student@example.invalid").count(), 0);
-    await page.getByRole("combobox", { name: "Select account to recheck" }).click();
+    await page.getByRole("combobox", { name: "Filter queue by account" }).click();
+    const firstOptionText = await page.getByRole("listbox").getByRole("option").first().innerText();
+    assert.match(firstOptionText, /^All accounts/);
     await page.getByRole("listbox").getByRole("option", { name: /Sample receiving account/ }).click();
     await page.getByRole("button", { name: "Recheck" }).click();
+    await page.getByRole("combobox", { name: "Filter queue by account" }).click();
+    await page.getByRole("listbox").getByRole("option", { name: /All accounts/ }).click();
     await page.getByRole("button", { name: /Open details for BZ27ABCDEFGHJK/ }).click();
     await page.getByRole("dialog", { name: /BZ27ABCDEFGHJK/ }).waitFor();
     await page.getByText("student@example.invalid", { exact: true }).waitFor();
