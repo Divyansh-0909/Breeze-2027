@@ -160,6 +160,9 @@ async function main() {
     const { GET } = await import("../../app/api/breeze-admin/payments/accounts/route");
     const unauthorized = await GET(new NextRequest("http://localhost:3000/api/breeze-admin/payments/accounts"));
     assert.ok([401, 403, 500].includes(unauthorized.status));
+    const { POST: diagnosePost } = await import("../../app/api/breeze-admin/payments/diagnose/route");
+    const unauthDiagnose = await diagnosePost(new NextRequest("http://localhost:3000/api/breeze-admin/payments/diagnose", { method: "POST" }));
+    assert.ok([401, 403, 500].includes(unauthDiagnose.status));
     await prisma.$executeRawUnsafe('CREATE ROLE payment_test_anon');
     await prisma.$executeRawUnsafe('GRANT SELECT ON "BankStatement", "BankCredit", "PaymentAccount" TO payment_test_anon');
     await prisma.$transaction(async tx => {
