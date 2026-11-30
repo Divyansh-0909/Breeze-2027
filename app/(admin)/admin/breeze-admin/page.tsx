@@ -1,24 +1,45 @@
 import { prisma } from "@/lib/prisma";
-import TransactionTable from "./transaction-table";
+import TransactionTable, { type TransactionTab } from "./transaction-table";
 import { DatabaseConnectingAlert } from "@/components/breeze-admin/AdminStatusStates";
 
-export default async function Page() {
+function parseInitialTab(tab?: string): TransactionTab {
+  if (tab === "approved" || tab === "rejected") return tab;
+  return "pending";
+}
+
+export default async function Page({
+  searchParams,
+}: {
+  searchParams?: Promise<{ tab?: string }>;
+}) {
   try {
-    const [merchItemsArray, eventItemsArray, pendingTransactions, rejectedTransactions] =
-      await Promise.all([
-        prisma.merchItem.findMany(),
-        prisma.eventItem.findMany(),
-        prisma.submittedTransaction.findMany({
-          where: {
-            approved: false,
-            rejected: false,
-          },
-        }),
-        prisma.submittedTransaction.findMany({
-          where: { rejected: true },
-          orderBy: { created_at: "desc" },
-        }),
-      ]);
+    const resolvedSearchParams = searchParams ? await searchParams : undefined;
+    const initialTab = parseInitialTab(resolvedSearchParams?.tab);
+
+    const [
+      merchItemsArray,
+      eventItemsArray,
+      pendingTransactions,
+      approvedTransactions,
+      rejectedTransactions,
+    ] = await Promise.all([
+      prisma.merchItem.findMany(),
+      prisma.eventItem.findMany(),
+      prisma.submittedTransaction.findMany({
+        where: {
+          approved: false,
+          rejected: false,
+        },
+      }),
+      prisma.submittedTransaction.findMany({
+        where: { approved: true },
+        orderBy: { created_at: "desc" },
+      }),
+      prisma.submittedTransaction.findMany({
+        where: { rejected: true },
+        orderBy: { created_at: "desc" },
+      }),
+    ]);
 
     const merchItems = new Map(
       merchItemsArray.map((item) => {
@@ -34,6 +55,11 @@ export default async function Page() {
       })
     );
 
+    const totalRevenue = approvedTransactions.reduce(
+      (sum, t) => sum + Number(t.amount),
+      0
+    );
+
     return (
       <div className="px-8 py-6 max-w-[1200px]">
         {/* Header */}
@@ -42,27 +68,39 @@ export default async function Page() {
             Transactions
           </h1>
           <p className="text-[13px] mt-0.5" style={{ color: '#666' }}>
-            Review and manage pending and rejected transactions
+            Review and manage pending, approved, and rejected transactions
           </p>
         </div>
 
         {/* Stats */}
-        <div className="admin-squircle-card flex items-center gap-6 mb-6 px-4 py-3" style={{ background: '#141414', border: '1px solid #1e1e1e' }}>
+        <div className="admin-squircle-card flex flex-wrap items-center gap-6 mb-6 px-4 py-3" style={{ background: '#141414', border: '1px solid #1e1e1e' }}>
           <div>
             <p className="text-[11px] font-medium uppercase tracking-wider" style={{ color: '#555' }}>Pending</p>
             <p className="text-[20px] font-semibold" style={{ color: '#fbbf24' }}>{pendingTransactions.length}</p>
           </div>
           <div className="w-px h-8" style={{ background: '#1e1e1e' }} />
           <div>
+            <p className="text-[11px] font-medium uppercase tracking-wider" style={{ color: '#555' }}>Approved</p>
+            <p className="text-[20px] font-semibold" style={{ color: '#34d399' }}>{approvedTransactions.length}</p>
+          </div>
+          <div className="w-px h-8" style={{ background: '#1e1e1e' }} />
+          <div>
             <p className="text-[11px] font-medium uppercase tracking-wider" style={{ color: '#555' }}>Rejected</p>
             <p className="text-[20px] font-semibold" style={{ color: '#f87171' }}>{rejectedTransactions.length}</p>
+          </div>
+          <div className="w-px h-8" style={{ background: '#1e1e1e' }} />
+          <div>
+            <p className="text-[11px] font-medium uppercase tracking-wider" style={{ color: '#555' }}>Total Revenue</p>
+            <p className="text-[20px] font-semibold" style={{ color: '#34d399' }}>₹{totalRevenue.toLocaleString()}</p>
           </div>
         </div>
 
         {/* Tabs */}
         <TransactionTable
           pendingTransactions={pendingTransactions}
+          approvedTransactions={approvedTransactions}
           rejectedTransactions={rejectedTransactions}
+          initialTab={initialTab}
           eventMap={eventItems}
           merchMap={merchItems}
         />
