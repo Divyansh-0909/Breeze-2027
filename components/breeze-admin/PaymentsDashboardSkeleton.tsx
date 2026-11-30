@@ -123,11 +123,11 @@ export default function PaymentsDashboardSkeleton() {
                     <div>
                       <div
                         className="h-3.5 animate-pulse rounded bg-neutral-800/70"
-                        style={{ width: `${row.ref}px` }}
+                        style={{ width: `${row.name}px` }}
                       />
                       <div
                         className="mt-1.5 h-3 animate-pulse rounded bg-neutral-800/45"
-                        style={{ width: `${row.name}px` }}
+                        style={{ width: `${row.ref}px` }}
                       />
                     </div>
                     <div>
