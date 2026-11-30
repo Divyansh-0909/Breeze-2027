@@ -22,7 +22,8 @@ import { useRouter } from "next/navigation";
 import { EditEventDialog } from "./edit-event-dialog";
 import { useState } from "react";
 import { Switch } from "@/components/ui/switch";
-import { Pencil, Trash2, Eye, X, Loader2 } from "lucide-react";
+import { AlertCircle, CheckCircle2, Pencil, Trash2, Eye, X, Loader2 } from "lucide-react";
+import { Alert, AlertAction, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import {
   Select,
   SelectContent,
@@ -51,6 +52,7 @@ export default function EventsTable({
   const [selectedClub, setSelectedClub] = useState<string>("all");
   const [posterPreviewUrl, setPosterPreviewUrl] = useState<string | null>(null);
   const [showPosterPreview, setShowPosterPreview] = useState(false);
+  const [statusAlert, setStatusAlert] = useState<{ variant: "success" | "destructive"; title: string; message: string } | null>(null);
 
   const clubList = Array.from(
     new Set(allEvents.map((e) => e.event_org).filter(Boolean))
@@ -154,8 +156,21 @@ export default function EventsTable({
                 className="data-[state=checked]:bg-emerald-600 data-[state=unchecked]:bg-[#333] h-[18px] w-[32px] [&>span]:h-[14px] [&>span]:w-[14px] [&>span]:bg-white"
                 onCheckedChange={(checked) => {
                   startTransition(async () => {
-                    await toggleEventRegistration(event.id, checked);
-                    router.refresh();
+                    const result = await toggleEventRegistration(event.id, checked);
+                    if (result.success) {
+                      setStatusAlert({
+                        variant: "success",
+                        title: "Registration updated",
+                        message: `${event.event_name} is now ${checked ? "open" : "closed"} for registration.`,
+                      });
+                      router.refresh();
+                    } else {
+                      setStatusAlert({
+                        variant: "destructive",
+                        title: "Update failed",
+                        message: result.error || "Failed to update registration status.",
+                      });
+                    }
                   });
                 }}
               />
@@ -194,6 +209,18 @@ export default function EventsTable({
 
   return (
     <>
+      {statusAlert && (
+        <Alert variant={statusAlert.variant} className="mb-4">
+          {statusAlert.variant === "success" ? <CheckCircle2 /> : <AlertCircle />}
+          <AlertTitle>{statusAlert.title}</AlertTitle>
+          <AlertDescription>{statusAlert.message}</AlertDescription>
+          <AlertAction>
+            <button type="button" aria-label="Dismiss update" onClick={() => setStatusAlert(null)} className="rounded p-1 opacity-75 hover:opacity-100">
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </AlertAction>
+        </Alert>
+      )}
       {/* Controls: Tabs & Club Filter */}
       <div className="flex items-center justify-between gap-4 mb-4 flex-wrap">
         {/* Tab switcher */}
@@ -275,8 +302,21 @@ export default function EventsTable({
                 if (eventToDelete) {
                   setIsDeleting(true);
                   startTransition(async () => {
-                    await deleteEvent(eventToDelete.id);
-                    router.refresh();
+                    const result = await deleteEvent(eventToDelete.id);
+                    if (result.success) {
+                      setStatusAlert({
+                        variant: "success",
+                        title: "Event deleted",
+                        message: `${eventToDelete.event_name} has been removed.`,
+                      });
+                      router.refresh();
+                    } else {
+                      setStatusAlert({
+                        variant: "destructive",
+                        title: "Delete failed",
+                        message: result.error || "Failed to delete event.",
+                      });
+                    }
                     setDeleteDialogOpen(false);
                     setEventToDelete(null);
                     setIsDeleting(false);

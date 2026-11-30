@@ -15,6 +15,8 @@ import {
   FormLabel,
   FormMessage,
 } from "@/components/ui/form";
+import { AlertCircle } from "lucide-react";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Input } from "@/components/ui/input";
 import { login } from "./action";
 
@@ -83,9 +85,11 @@ export default function LoginPage() {
         {/* Card */}
         <div className="rounded-xl p-6" style={{ background: '#141414', border: '1px solid #1e1e1e' }}>
           {errorMsg && (
-            <div className="mb-4 px-3 py-2.5 rounded-lg text-[13px]" style={{ background: 'rgba(239,68,68,0.08)', border: '1px solid rgba(239,68,68,0.15)', color: '#f87171' }}>
-              {errorMsg}
-            </div>
+            <Alert variant="destructive" className="mb-4">
+              <AlertCircle />
+              <AlertTitle>Sign-in failed</AlertTitle>
+              <AlertDescription>{errorMsg}</AlertDescription>
+            </Alert>
           )}
 
           <Form {...form}>

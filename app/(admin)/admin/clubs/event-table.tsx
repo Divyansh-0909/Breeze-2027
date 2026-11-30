@@ -4,6 +4,8 @@ import { toggleEventRegistration } from "./actions";
 import { useTransition, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Switch } from "@/components/ui/switch";
+import { AlertCircle, CheckCircle2, X } from "lucide-react";
+import { Alert, AlertAction, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { EditEventDialog } from "./edit-event-dialog";
 
 export default function EventTable({
@@ -17,6 +19,7 @@ export default function EventTable({
   const router = useRouter();
   const [selectedEvent, setSelectedEvent] = useState<EventItem | null>(null);
   const [dialogOpen, setDialogOpen] = useState(false);
+  const [statusAlert, setStatusAlert] = useState<{ variant: "success" | "destructive"; title: string; message: string } | null>(null);
 
   if (events.length === 0) {
     return (
@@ -37,6 +40,18 @@ export default function EventTable({
 
   return (
     <>
+      {statusAlert && (
+        <Alert variant={statusAlert.variant} className="mb-4">
+          {statusAlert.variant === "success" ? <CheckCircle2 /> : <AlertCircle />}
+          <AlertTitle>{statusAlert.title}</AlertTitle>
+          <AlertDescription>{statusAlert.message}</AlertDescription>
+          <AlertAction>
+            <button type="button" aria-label="Dismiss update" onClick={() => setStatusAlert(null)} className="rounded p-1 opacity-75 hover:opacity-100">
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </AlertAction>
+        </Alert>
+      )}
       <div className="rounded-lg overflow-hidden" style={{ border: '1px solid #1e1e1e' }}>
         {/* Table header */}
         <div className="grid grid-cols-[2fr_1.2fr_1fr_1fr_100px] gap-4 px-4 py-2.5 text-[11px] font-medium uppercase tracking-wider" style={{ background: '#141414', color: '#555', borderBottom: '1px solid #1e1e1e' }}>
@@ -102,8 +117,21 @@ export default function EventTable({
                 className="data-[state=checked]:bg-emerald-600 data-[state=unchecked]:bg-[#333] [&>span]:bg-white h-[18px] w-[32px] [&>span]:h-[14px] [&>span]:w-[14px]"
                 onCheckedChange={(checked) => {
                   startTransition(async () => {
-                    await toggleEventRegistration(event.id, checked);
-                    router.refresh();
+                    const result = await toggleEventRegistration(event.id, checked);
+                    if (result.success) {
+                      setStatusAlert({
+                        variant: "success",
+                        title: "Registration updated",
+                        message: `${event.event_name} is now ${checked ? "open" : "closed"}.`,
+                      });
+                      router.refresh();
+                    } else {
+                      setStatusAlert({
+                        variant: "destructive",
+                        title: "Update failed",
+                        message: result.error || "Only Breeze Admin can modify event registration.",
+                      });
+                    }
                   });
                 }}
               />

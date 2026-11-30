@@ -21,7 +21,8 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { format } from "date-fns";
 import { createEvent } from "./actions";
-import { Plus } from "lucide-react";
+import { AlertCircle, Plus } from "lucide-react";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 
 export default function AddEvent({ curr_club }: { curr_club: Roles }) {
   const [open, setOpen] = useState(false);
@@ -107,8 +108,12 @@ export default function AddEvent({ curr_club }: { curr_club: Roles }) {
         </DialogHeader>
 
         {error && (
-          <div className="mx-5 mt-4 px-3 py-2 rounded-md text-[12px]" style={{ background: 'rgba(239,68,68,0.08)', border: '1px solid rgba(239,68,68,0.15)', color: '#f87171' }}>
-            {error}
+          <div className="mx-5 mt-4">
+            <Alert variant="destructive">
+              <AlertCircle />
+              <AlertTitle>Could not create event</AlertTitle>
+              <AlertDescription>{error}</AlertDescription>
+            </Alert>
           </div>
         )}
 

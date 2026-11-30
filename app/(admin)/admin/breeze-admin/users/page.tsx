@@ -19,8 +19,9 @@ import {
 } from "@/components/ui/select";
 import { Roles } from "@prisma/client";
 import { addUser, deleteUser } from "./actions";
-import { Plus, Trash2 } from "lucide-react";
+import { AlertCircle, CheckCircle2, Plus, Trash2, X } from "lucide-react";
 import { mergeClubs } from "@/lib/clubs";
+import { Alert, AlertAction, AlertDescription, AlertTitle } from "@/components/ui/alert";
 
 const ALL_CLUBS = mergeClubs();
 
@@ -34,6 +35,7 @@ export default function UsersPage() {
   const [dialogOpen, setDialogOpen] = useState(false);
 
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [statusAlert, setStatusAlert] = useState<{ variant: "success" | "destructive"; title: string; message: string } | null>(null);
 
   useEffect(() => { fetchUsers(); }, []);
 
@@ -42,7 +44,14 @@ export default function UsersPage() {
     try {
       const data = await fetch("/api/breeze-admin/users");
       const obj = await data.json();
+      if (!data.ok) throw new Error(obj.error || "Failed to load users");
       setUsers(obj.data || []);
+    } catch (err) {
+      setStatusAlert({
+        variant: "destructive",
+        title: "Failed to load users",
+        message: err instanceof Error ? err.message : "Could not fetch admin users.",
+      });
     } finally {
       setLoading(false);
     }
@@ -53,12 +62,25 @@ export default function UsersPage() {
   const handleAddUser = async () => {
     if (!isFormValid) return;
     setIsAddingUser(true);
+    setStatusAlert(null);
     try {
+      const emailToAdd = newEmail.trim().toLowerCase();
       const success = await addUser(newEmail, newPassword, newRole);
       if (success) {
-        fetchUsers();
+        await fetchUsers();
         setNewEmail(""); setNewPassword(""); setNewRole("");
         setDialogOpen(false);
+        setStatusAlert({
+          variant: "success",
+          title: "User added",
+          message: `${emailToAdd} has been added with role ${newRole}.`,
+        });
+      } else {
+        setStatusAlert({
+          variant: "destructive",
+          title: "Could not add user",
+          message: "Failed to create the user account. Check if the email already exists or has valid credentials.",
+        });
       }
     } finally {
       setIsAddingUser(false);
@@ -67,9 +89,23 @@ export default function UsersPage() {
 
   const handleDeleteUser = async (userId: string) => {
     setDeletingId(userId);
+    setStatusAlert(null);
     try {
       const success = await deleteUser(userId);
-      if (success) fetchUsers();
+      if (success) {
+        await fetchUsers();
+        setStatusAlert({
+          variant: "success",
+          title: "User removed",
+          message: "The user account and club role have been deleted.",
+        });
+      } else {
+        setStatusAlert({
+          variant: "destructive",
+          title: "Could not remove user",
+          message: "Failed to delete the user account.",
+        });
+      }
     } finally {
       setDeletingId(null);
     }
@@ -163,6 +199,18 @@ export default function UsersPage() {
       </div>
 
       {/* Stats */}
+      {statusAlert && (
+        <Alert variant={statusAlert.variant} className="mb-4">
+          {statusAlert.variant === "success" ? <CheckCircle2 /> : <AlertCircle />}
+          <AlertTitle>{statusAlert.title}</AlertTitle>
+          <AlertDescription>{statusAlert.message}</AlertDescription>
+          <AlertAction>
+            <button type="button" aria-label="Dismiss update" onClick={() => setStatusAlert(null)} className="rounded p-1 opacity-75 hover:opacity-100">
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </AlertAction>
+        </Alert>
+      )}
       <div className="flex items-center gap-6 mb-6 px-4 py-3 rounded-lg" style={{ background: '#141414', border: '1px solid #1e1e1e' }}>
         <div>
           <p className="text-[11px] font-medium uppercase tracking-wider" style={{ color: '#555' }}>Total Users</p>

@@ -5,7 +5,7 @@ import { createClient } from "@/utils/supabase/client";
 import Image from "next/image";
 import { useEffect, useState } from "react";
 import { Button } from "../ui/button";
-import { Check, X, Mail, AlertCircle } from "lucide-react";
+import { Check, X, Mail, AlertCircle, AlertTriangle, CheckCircle2 } from "lucide-react";
 import { accommodation_option } from "@prisma/client";
 import {
   Dialog,
@@ -19,7 +19,7 @@ import {
 } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
-import { toast } from "sonner";
+import { Alert, AlertAction, AlertDescription, AlertTitle } from "@/components/ui/alert";
 
 type CartItem = {
   [key: string]: {
@@ -66,6 +66,11 @@ export default function TransactionVerify({
   const [isDenying, setIsDenying] = useState(false);
   const [rejectionReason, setRejectionReason] = useState("");
   const [showRejectionDialog, setShowRejectionDialog] = useState(false);
+  const [statusAlert, setStatusAlert] = useState<{
+    variant: "success" | "warning" | "destructive";
+    title: string;
+    message: string;
+  } | null>(null);
 
   useEffect(() => {
     setImageUrl(null);
@@ -108,6 +113,7 @@ export default function TransactionVerify({
   const handleAccept = async () => {
     try {
       setIsAccepting(true);
+      setStatusAlert(null);
       const response = await fetch("/api/breeze-admin/confirm", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -118,14 +124,26 @@ export default function TransactionVerify({
 
       const data = await response.json();
       if (data.emailSent) {
-        toast.success("Transaction Approved", { description: "Approval email sent to customer successfully" });
+        setStatusAlert({
+          variant: "success",
+          title: "Transaction Approved",
+          message: "Approval email sent to customer successfully.",
+        });
       } else {
-        toast.error("Approved (Email Failed)", { description: `Email error: ${data.emailError || "Unknown"}` });
+        setStatusAlert({
+          variant: "warning",
+          title: "Approved (Email Failed)",
+          message: `Email error: ${data.emailError || "Unknown"}`,
+        });
       }
       setTimeout(() => window.location.reload(), 2000);
     } catch (error) {
       console.error("Error accepting transaction:", error);
-      toast.error("Error", { description: "Failed to approve transaction" });
+      setStatusAlert({
+        variant: "destructive",
+        title: "Approval failed",
+        message: "Failed to approve transaction.",
+      });
     } finally {
       setIsAccepting(false);
     }
@@ -133,12 +151,17 @@ export default function TransactionVerify({
 
   const handleDeny = async () => {
     if (!rejectionReason.trim()) {
-      toast.error("Rejection Reason Required", { description: "Please provide a reason for rejection" });
+      setStatusAlert({
+        variant: "destructive",
+        title: "Rejection reason required",
+        message: "Please provide a reason for rejection.",
+      });
       return;
     }
 
     try {
       setIsDenying(true);
+      setStatusAlert(null);
       const response = await fetch("/api/breeze-admin/confirm", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -149,15 +172,27 @@ export default function TransactionVerify({
 
       const data = await response.json();
       if (data.emailSent) {
-        toast.success("Transaction Rejected", { description: "Rejection email sent to customer successfully" });
+        setStatusAlert({
+          variant: "success",
+          title: "Transaction Rejected",
+          message: "Rejection email sent to customer successfully.",
+        });
       } else {
-        toast.error("Rejected (Email Failed)", { description: `Email error: ${data.emailError || "Unknown"}` });
+        setStatusAlert({
+          variant: "warning",
+          title: "Rejected (Email Failed)",
+          message: `Email error: ${data.emailError || "Unknown"}`,
+        });
       }
       setShowRejectionDialog(false);
       setTimeout(() => window.location.reload(), 2000);
     } catch (error) {
       console.error("Error rejecting transaction:", error);
-      toast.error("Error", { description: "Failed to reject transaction" });
+      setStatusAlert({
+        variant: "destructive",
+        title: "Rejection failed",
+        message: "Failed to reject transaction.",
+      });
     } finally {
       setIsDenying(false);
     }
@@ -174,7 +209,25 @@ export default function TransactionVerify({
   const cart = transaction.cart as unknown as CartItem;
 
   return (
-    <div>
+    <div className="space-y-4">
+      {statusAlert && (
+        <Alert variant={statusAlert.variant}>
+          {statusAlert.variant === "success" ? (
+            <CheckCircle2 />
+          ) : statusAlert.variant === "warning" ? (
+            <AlertTriangle />
+          ) : (
+            <AlertCircle />
+          )}
+          <AlertTitle>{statusAlert.title}</AlertTitle>
+          <AlertDescription>{statusAlert.message}</AlertDescription>
+          <AlertAction>
+            <button type="button" aria-label="Dismiss update" onClick={() => setStatusAlert(null)} className="rounded p-1 opacity-75 hover:opacity-100">
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </AlertAction>
+        </Alert>
+      )}
       <div className="flex flex-col md:flex-row gap-6">
         {/* Image Section */}
         {transaction.proof && imageUrl ? (
@@ -206,7 +259,13 @@ export default function TransactionVerify({
                 <p>Order reference <strong className="font-mono">{transaction.paymentReference}</strong></p>
                 <p>Receiving UPI ID {transaction.paymentUpiId}</p>
                 <p>Bank reference {transaction.bankReference || transaction.claimedBankReference || "Not supplied"}</p>
-                {transaction.paymentReviewReason && <p className="text-amber-300">{transaction.paymentReviewReason}</p>}
+                {transaction.paymentReviewReason && (
+                  <Alert variant="warning" className="mt-2">
+                    <AlertTriangle />
+                    <AlertTitle>Needs review</AlertTitle>
+                    <AlertDescription>{transaction.paymentReviewReason}</AlertDescription>
+                  </Alert>
+                )}
               </div>
             )}
 
@@ -296,20 +355,18 @@ export default function TransactionVerify({
 
           {/* Rejection details */}
           {isRejected && (transaction as any).rejection_reason && (
-            <div className="rounded-lg p-4" style={{ background: 'rgba(248,113,113,0.05)', border: '1px solid rgba(248,113,113,0.15)' }}>
-              <div className="flex items-start gap-2.5">
-                <AlertCircle className="mt-0.5 flex-shrink-0" size={15} style={{ color: '#f87171' }} />
-                <div className="flex-grow min-w-0">
-                  <h4 className="text-[12px] font-semibold mb-1" style={{ color: '#f87171' }}>Rejection Reason</h4>
-                  <p className="text-[12px]" style={{ color: '#fca5a5' }}>{(transaction as any).rejection_reason}</p>
-                </div>
-                {(transaction as any).email_sent && (
-                  <span className="flex items-center gap-1 px-2 py-0.5 rounded text-[10px] shrink-0" style={{ background: 'rgba(52,211,153,0.1)', color: '#34d399' }}>
+            <Alert variant="destructive">
+              <AlertCircle />
+              <AlertTitle>Rejection Reason</AlertTitle>
+              <AlertDescription>{(transaction as any).rejection_reason}</AlertDescription>
+              {(transaction as any).email_sent && (
+                <AlertAction>
+                  <span className="flex items-center gap-1 px-2 py-0.5 rounded text-[10px]" style={{ background: 'rgba(52,211,153,0.1)', color: '#34d399' }}>
                     <Mail size={10} /> Sent
                   </span>
-                )}
-              </div>
-            </div>
+                </AlertAction>
+              )}
+            </Alert>
           )}
 
           {/* Action buttons for rejected transactions */}
@@ -372,12 +429,13 @@ export default function TransactionVerify({
                         style={{ background: '#0a0a0a', border: '1px solid #262626', color: '#e5e5e5' }}
                       />
                     </div>
-                    <div className="rounded-md p-3 flex items-start gap-2" style={{ background: 'rgba(251,191,36,0.05)', border: '1px solid rgba(251,191,36,0.15)' }}>
-                      <Mail size={13} className="mt-0.5 shrink-0" style={{ color: '#fbbf24' }} />
-                      <p className="text-[11px] leading-relaxed" style={{ color: '#fbbf24' }}>
+                    <Alert variant="warning">
+                      <Mail />
+                      <AlertTitle>Customer notification</AlertTitle>
+                      <AlertDescription>
                         The customer will receive an email with your rejection reason and instructions to contact support.
-                      </p>
-                    </div>
+                      </AlertDescription>
+                    </Alert>
                   </div>
                   <DialogFooter className="px-5 py-3 gap-2" style={{ borderTop: '1px solid #1e1e1e' }}>
                     <DialogClose asChild>

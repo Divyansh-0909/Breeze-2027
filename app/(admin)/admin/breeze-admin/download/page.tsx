@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { Download } from "lucide-react";
+import { AlertCircle, CheckCircle2, Download, X } from "lucide-react";
+import { Alert, AlertAction, AlertDescription, AlertTitle } from "@/components/ui/alert";
 
 const DOWNLOAD_OPTIONS = [
   { type: "transactions", label: "All Transactions", description: "Every submitted transaction (pending, approved, and rejected)." },
@@ -17,10 +18,12 @@ const DOWNLOAD_OPTIONS = [
 export default function DownloadPage() {
   const [loading, setLoading] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [downloadedFile, setDownloadedFile] = useState<string | null>(null);
 
   const handleDownload = async (type: string) => {
     setLoading(type);
     setError(null);
+    setDownloadedFile(null);
     try {
       const res = await fetch(`/api/breeze-admin/download?type=${type}`);
       if (!res.ok) {
@@ -40,6 +43,7 @@ export default function DownloadPage() {
       a.click();
       a.remove();
       window.URL.revokeObjectURL(url);
+      setDownloadedFile(filename);
     } catch (e: unknown) {
       const message = e instanceof Error ? e.message : "Download failed";
       setError(message);
@@ -57,9 +61,29 @@ export default function DownloadPage() {
       </div>
 
       {error && (
-        <div className="mb-4 px-3 py-2 rounded-md text-[12px]" style={{ background: 'rgba(239,68,68,0.08)', border: '1px solid rgba(239,68,68,0.15)', color: '#f87171' }}>
-          {error}
-        </div>
+        <Alert variant="destructive" className="mb-4">
+          <AlertCircle />
+          <AlertTitle>Export failed</AlertTitle>
+          <AlertDescription>{error}</AlertDescription>
+          <AlertAction>
+            <button type="button" aria-label="Dismiss error" onClick={() => setError(null)} className="rounded p-1 opacity-75 hover:opacity-100">
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </AlertAction>
+        </Alert>
+      )}
+
+      {downloadedFile && (
+        <Alert variant="success" className="mb-4">
+          <CheckCircle2 />
+          <AlertTitle>Export ready</AlertTitle>
+          <AlertDescription>Downloaded {downloadedFile}.</AlertDescription>
+          <AlertAction>
+            <button type="button" aria-label="Dismiss update" onClick={() => setDownloadedFile(null)} className="rounded p-1 opacity-75 hover:opacity-100">
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </AlertAction>
+        </Alert>
       )}
 
       {/* Download grid */}

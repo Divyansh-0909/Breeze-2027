@@ -2,6 +2,7 @@ import { prisma } from "@/lib/prisma";
 import EventsTable from "./events-table";
 import AddEvent from "./add-event";
 import { mergeClubs } from "@/lib/clubs";
+import { DatabaseConnectingAlert } from "@/components/breeze-admin/AdminStatusStates";
 
 export default async function Page() {
   try {
@@ -74,26 +75,7 @@ export default async function Page() {
   );
   } catch (error) {
     console.error("Error loading events:", error);
-    return (
-      <div className="px-8 py-16 max-w-[600px] mx-auto text-center">
-        <div className="p-6 rounded-xl space-y-3" style={{ background: '#141414', border: '1px solid #262626' }}>
-          <div className="w-10 h-10 rounded-full mx-auto flex items-center justify-center" style={{ background: '#1f1a1a', border: '1px solid #3b2828' }}>
-            <span className="w-3 h-3 rounded-full bg-red-400" />
-          </div>
-          <h2 className="text-[16px] font-semibold" style={{ color: '#e5e5e5' }}>Database Connecting</h2>
-          <p className="text-[13px]" style={{ color: '#888' }}>
-            The database pooler is warming up. Please refresh the page in a few seconds.
-          </p>
-          <a
-            href="/admin/breeze-admin/events"
-            className="inline-block px-4 py-1.5 rounded-md text-[13px] font-medium transition-colors"
-            style={{ background: '#e5e5e5', color: '#0a0a0a' }}
-          >
-            Retry Connection
-          </a>
-        </div>
-      </div>
-    );
+    return <DatabaseConnectingAlert retryHref="/admin/breeze-admin/events" />;
   }
 }
 
