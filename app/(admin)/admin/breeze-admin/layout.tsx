@@ -8,7 +8,6 @@ import {
   LayoutDashboard,
   Calendar,
   Users,
-  CheckCircle2,
   Download,
   Mail,
   Loader2,
@@ -32,7 +31,6 @@ const NAV_GROUPS: NavGroup[] = [
     label: "Overview",
     items: [
       { href: "/admin/breeze-admin", label: "Transactions", icon: LayoutDashboard, exact: true },
-      { href: "/admin/breeze-admin/approved", label: "Approved Records", icon: CheckCircle2 },
       { href: "/admin/breeze-admin/payments", label: "Payments", icon: Banknote },
     ],
   },

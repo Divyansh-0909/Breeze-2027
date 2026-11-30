@@ -16,14 +16,20 @@ import { AlertCircle, AlertTriangle, Check, CheckCircle2, X } from "lucide-react
 import { useState } from "react";
 import { Alert, AlertAction, AlertDescription, AlertTitle } from "@/components/ui/alert";
 
+export type TransactionTab = "pending" | "approved" | "rejected";
+
 export default function TransactionTable({
   pendingTransactions,
+  approvedTransactions,
   rejectedTransactions,
+  initialTab = "pending",
   eventMap,
   merchMap,
 }: {
   pendingTransactions: SubmittedTransaction[];
+  approvedTransactions: SubmittedTransaction[];
   rejectedTransactions: SubmittedTransaction[];
+  initialTab?: TransactionTab;
   eventMap: Map<
     string,
     {
@@ -47,7 +53,7 @@ export default function TransactionTable({
     }
   >;
 }) {
-  const [activeTab, setActiveTab] = useState<"pending" | "rejected">("pending");
+  const [activeTab, setActiveTab] = useState<TransactionTab>(initialTab);
   const [approvingId, setApprovingId] = useState<string | null>(null);
   const [confirmApproveId, setConfirmApproveId] = useState<string | null>(null);
   const [statusAlert, setStatusAlert] = useState<{
@@ -56,9 +62,38 @@ export default function TransactionTable({
     message: string;
   } | null>(null);
 
-  const transactions = activeTab === "pending" ? pendingTransactions : rejectedTransactions;
+  const transactionsByTab: Record<TransactionTab, SubmittedTransaction[]> = {
+    pending: pendingTransactions,
+    approved: approvedTransactions,
+    rejected: rejectedTransactions,
+  };
+  const transactions = transactionsByTab[activeTab];
   const showActions = activeTab === "pending";
+  const isApproved = activeTab === "approved";
   const isRejected = activeTab === "rejected";
+
+  const tabs: {
+    id: TransactionTab;
+    label: string;
+    count: number;
+    badgeColor: string;
+  }[] = [
+    { id: "pending", label: "Pending", count: pendingTransactions.length, badgeColor: "#fbbf24" },
+    { id: "approved", label: "Approved", count: approvedTransactions.length, badgeColor: "#34d399" },
+    { id: "rejected", label: "Rejected", count: rejectedTransactions.length, badgeColor: "#f87171" },
+  ];
+
+  const emptyMessage: Record<TransactionTab, string> = {
+    pending: "No pending transactions",
+    approved: "No approved transactions yet",
+    rejected: "No rejected transactions",
+  };
+
+  const dialogTitle: Record<TransactionTab, string> = {
+    pending: "Transaction Details",
+    approved: "Approved Transaction",
+    rejected: "Rejected Transaction",
+  };
 
   const handleQuickApprove = async (transactionId: string) => {
     try {
@@ -121,45 +156,39 @@ export default function TransactionTable({
       )}
       {/* Tab switcher */}
       <div className="admin-squircle-sm flex items-center gap-1 mb-4 p-0.5 w-fit" style={{ background: '#141414', border: '1px solid #1e1e1e' }}>
-        <button
-          onClick={() => setActiveTab("pending")}
-          className="flex items-center gap-2 px-4 py-1.5 rounded-md text-[13px] font-medium transition-all duration-100 cursor-pointer"
-          style={{
-            background: activeTab === "pending" ? '#1e1e1e' : 'transparent',
-            color: activeTab === "pending" ? '#e5e5e5' : '#666',
-          }}
-        >
-          Pending
-          <span className="text-[11px] px-1.5 py-0.5 rounded-full" style={{
-            background: activeTab === "pending" ? '#333' : '#1a1a1a',
-            color: activeTab === "pending" ? '#fbbf24' : '#555',
-          }}>
-            {pendingTransactions.length}
-          </span>
-        </button>
-        <button
-          onClick={() => setActiveTab("rejected")}
-          className="flex items-center gap-2 px-4 py-1.5 rounded-md text-[13px] font-medium transition-all duration-100 cursor-pointer"
-          style={{
-            background: activeTab === "rejected" ? '#1e1e1e' : 'transparent',
-            color: activeTab === "rejected" ? '#e5e5e5' : '#666',
-          }}
-        >
-          Rejected
-          <span className="text-[11px] px-1.5 py-0.5 rounded-full" style={{
-            background: activeTab === "rejected" ? '#333' : '#1a1a1a',
-            color: activeTab === "rejected" ? '#f87171' : '#555',
-          }}>
-            {rejectedTransactions.length}
-          </span>
-        </button>
+        {tabs.map((tab) => {
+          const isActive = activeTab === tab.id;
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => setActiveTab(tab.id)}
+              className="flex items-center gap-2 px-4 py-1.5 rounded-md text-[13px] font-medium transition-all duration-100 cursor-pointer"
+              style={{
+                background: isActive ? '#1e1e1e' : 'transparent',
+                color: isActive ? '#e5e5e5' : '#666',
+              }}
+            >
+              {tab.label}
+              <span
+                className="text-[11px] px-1.5 py-0.5 rounded-full"
+                style={{
+                  background: isActive ? '#333' : '#1a1a1a',
+                  color: isActive ? tab.badgeColor : '#555',
+                }}
+              >
+                {tab.count}
+              </span>
+            </button>
+          );
+        })}
       </div>
 
       {/* Transaction list */}
       {transactions.length === 0 ? (
         <div className="flex flex-col items-center justify-center py-16">
           <p className="text-[13px]" style={{ color: '#555' }}>
-            {isRejected ? "No rejected transactions" : "No pending transactions"}
+            {emptyMessage[activeTab]}
           </p>
         </div>
       ) : (
@@ -169,15 +198,15 @@ export default function TransactionTable({
             <div>Time</div>
             <div>Name</div>
             <div>Email</div>
-            <div>Roll No.</div>
+            <div>{isApproved ? "Phone" : "Roll No."}</div>
             <div className="text-right">Amount</div>
             {isRejected && <div>Email</div>}
             {isRejected && <div>Actions</div>}
           </div>
 
           {/* Rows */}
-          {transactions.map((transaction, i) => (
-            <Dialog key={i}>
+          {transactions.map((transaction) => (
+            <Dialog key={`${activeTab}-${transaction.token}`}>
               <DialogTrigger asChild>
                 <div
                   className={`grid gap-3 px-4 py-3 items-center cursor-pointer transition-colors duration-75 ${isRejected ? 'grid-cols-[1fr_1.5fr_1.5fr_1fr_0.8fr_80px_80px]' : 'grid-cols-[1fr_1.5fr_1.5fr_1fr_0.8fr]'}`}
@@ -195,9 +224,9 @@ export default function TransactionTable({
                     {transaction.email}
                   </div>
                   <div className="text-[13px] truncate" style={{ color: '#888' }}>
-                    {transaction.address}
+                    {isApproved ? transaction.phone : transaction.address}
                   </div>
-                  <div className="text-[13px] font-medium text-right" style={{ color: '#e5e5e5' }}>
+                  <div className="text-[13px] font-medium text-right" style={{ color: isApproved ? '#34d399' : '#e5e5e5' }}>
                     ₹{Number(transaction.amount).toLocaleString()}
                   </div>
                   {isRejected && (
@@ -269,10 +298,10 @@ export default function TransactionTable({
               <DialogContent className="admin-squircle-panel max-w-4xl w-11/12 max-h-[90vh] overflow-y-auto p-0 gap-0" style={{ background: '#141414', border: '1px solid #1e1e1e', color: '#e5e5e5' }}>
                 <DialogHeader className="px-6 py-4" style={{ borderBottom: '1px solid #1e1e1e' }}>
                   <DialogTitle className="text-[15px] font-semibold" style={{ color: '#e5e5e5' }}>
-                    {isRejected ? "Rejected Transaction" : "Transaction Details"}
+                    {dialogTitle[activeTab]}
                   </DialogTitle>
                   <DialogDescription className="text-[12px] mt-1" style={{ color: '#666' }}>
-                    Review the transaction details and proof of payment
+                    {isApproved ? "Transaction details and proof of payment" : "Review the transaction details and proof of payment"}
                     {!isRejected && (
                       <>
                         <br />
