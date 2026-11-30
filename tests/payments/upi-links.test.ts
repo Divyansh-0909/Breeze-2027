@@ -18,7 +18,7 @@ function extractQueryParams(link: string): URLSearchParams {
   return new URLSearchParams(withoutFragment.slice(queryIndex + 1));
 }
 
-test("upiAppPaymentLinks preserves exact recipient, amount, currency, order ID, and note across all 4 apps on Android and iOS", () => {
+test("direct UPI app links preserve the exact recipient, amount, currency, order ID, and note", () => {
   const qrParams = new URL(serverPaymentUrl).searchParams;
 
   const android = upiAppPaymentLinks(serverPaymentUrl, "android", "https://example.invalid/checkout?token=abc#qr-fallback");
@@ -40,12 +40,11 @@ test("upiAppPaymentLinks preserves exact recipient, amount, currency, order ID, 
   }
 
   const ios = upiAppPaymentLinks(serverPaymentUrl, "ios");
-  assert.deepEqual(ios.map(a => a.label), ["PhonePe", "Google Pay", "Paytm", "BHIM"]);
+  assert.deepEqual(ios.map(a => a.label), ["PhonePe", "Google Pay", "Paytm via QR", "BHIM"]);
   assert.ok(ios[0].href.startsWith("phonepe://pay?"));
   assert.ok(ios[1].href.startsWith("gpay://upi/pay?"));
-  assert.ok(ios[2].href.startsWith("paytmmp://pay?"));
   assert.ok(ios[3].href.startsWith("bhim://upi/pay?"));
-  for (const app of ios) {
+  for (const app of ios.filter(app => app.id !== "paytm")) {
     const params = extractQueryParams(app.href);
     assert.equal(params.get("pa"), qrParams.get("pa"));
     assert.equal(params.get("pn"), qrParams.get("pn"));
@@ -54,6 +53,13 @@ test("upiAppPaymentLinks preserves exact recipient, amount, currency, order ID, 
     assert.equal(params.get("tn"), `BREEZE ${reference}`);
     assert.equal(params.get("tr"), reference);
   }
+});
+
+test("Paytm uses the checkout QR on iOS and the app intent on Android", () => {
+  const iosPaytm = upiAppPaymentLinks(serverPaymentUrl, "ios").find(app => app.id === "paytm");
+  const androidPaytm = upiAppPaymentLinks(serverPaymentUrl, "android").find(app => app.id === "paytm");
+  assert.equal(iosPaytm?.href, "#qr-fallback");
+  assert.ok(androidPaytm?.href.includes("package=net.one97.paytm;"));
 });
 
 test("desktop and laptop browsers get no UPI app links, including touch-enabled laptops", () => {

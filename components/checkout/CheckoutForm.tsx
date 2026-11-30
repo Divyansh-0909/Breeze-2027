@@ -157,9 +157,14 @@ export function CheckoutForm(props: CheckoutProps) {
             </div>
             {approved ? <div><p className="mb-5">{status === "APPROVED_REVIEW_REQUIRED" ? "The team is checking a bank update. Please do not pay again; contact the team if you need help." : "Your registration is confirmed. Keep your receipt for entry."}</p>{!props.preview && <Link className={buttonClass + " inline-block"} href={`/reciept/${props.token}`}>View receipt</Link>}</div> : rejected ? <p>Please contact the Breeze team before making another payment.</p> : paymentUrl ? (
               <>
-              <div id="qr-fallback">
+              <div id="qr-fallback" className="scroll-mt-24">
                 <p className="text-center text-sm text-white/70">Pay to <strong className="text-white">{props.payeeName || "Sample recipient"}</strong></p>
                 <p className="mb-4 break-all text-center text-sm">{props.upiId || "demo@invalid"}</p>
+                {!props.preview && upiPlatform === "ios" && (
+                  <p className="mb-4 text-center text-sm text-white/70">
+                    For Paytm, screenshot the QR, then open <strong className="text-white">Scan &amp; Pay</strong> in Paytm and select it from your gallery.
+                  </p>
+                )}
                 {qr && <Image src={qr} alt={props.preview ? "Non-payment preview QR" : "UPI QR for this order"} width={300} height={300} unoptimized className="mx-auto rounded-xl bg-white" />}
                 <p className="mt-4 text-center text-sm text-white/70">Check the recipient and amount in your UPI app. Keep the note <strong className="text-white">BREEZE {reference}</strong>.</p>
               </div>
