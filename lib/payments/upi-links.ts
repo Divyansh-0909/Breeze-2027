@@ -4,13 +4,13 @@ export type UpiAppOption = {
   id: "phonepe" | "gpay" | "paytm" | "bhim";
   label: string;
   androidPackage: string;
-  iosBase: string;
+  iosBase: string | null;
 };
 
 export const UPI_APP_OPTIONS: readonly UpiAppOption[] = [
   { id: "phonepe", label: "PhonePe", androidPackage: "com.phonepe.app", iosBase: "phonepe://pay" },
   { id: "gpay", label: "Google Pay", androidPackage: "com.google.android.apps.nbu.paisa.user", iosBase: "gpay://upi/pay" },
-  { id: "paytm", label: "Paytm", androidPackage: "net.one97.paytm", iosBase: "paytmmp://pay" },
+  { id: "paytm", label: "Paytm", androidPackage: "net.one97.paytm", iosBase: null },
   { id: "bhim", label: "BHIM", androidPackage: "in.org.npci.upiapp", iosBase: "bhim://upi/pay" },
 ];
 
@@ -46,11 +46,18 @@ export function upiAppPaymentLinks(paymentUrl: string, platform: UpiPlatform, fa
 
   const fallbackExtra = safeFallback ? `S.browser_fallback_url=${encodeURIComponent(safeFallback)};` : "";
 
-  return UPI_APP_OPTIONS.map(app => ({
-    id: app.id,
-    label: app.label,
-    href: platform === "android"
-      ? `intent://pay?${query}#Intent;scheme=upi;package=${app.androidPackage};${fallbackExtra}end;`
-      : `${app.iosBase}?${query}`,
-  }));
+  return UPI_APP_OPTIONS.map(app => {
+    // The Paytm iOS app declined the direct handoff for this checkout, while scanning the QR worked.
+    if (platform === "ios" && !app.iosBase) {
+      return { id: app.id, label: `${app.label} via QR`, href: "#qr-fallback" };
+    }
+
+    return {
+      id: app.id,
+      label: app.label,
+      href: platform === "android"
+        ? `intent://pay?${query}#Intent;scheme=upi;package=${app.androidPackage};${fallbackExtra}end;`
+        : `${app.iosBase}?${query}`,
+    };
+  });
 }
