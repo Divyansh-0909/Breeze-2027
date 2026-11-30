@@ -49,7 +49,7 @@ export default function ClubEventsReadOnly({
 
         {/* Stats Cards */}
         <div className="grid grid-cols-3 gap-4 mb-6">
-          <div className="px-4 py-3 rounded-lg" style={{ background: '#141414', border: '1px solid #1e1e1e' }}>
+          <div className="admin-squircle-card px-4 py-3" style={{ background: '#141414', border: '1px solid #1e1e1e' }}>
             <div className="flex items-center gap-2 mb-1">
               <div className="w-6 h-6 rounded flex items-center justify-center" style={{ background: 'rgba(129,140,248,0.1)' }}>
                 <TrendingUp size={13} style={{ color: '#818cf8' }} />
@@ -58,7 +58,7 @@ export default function ClubEventsReadOnly({
             </div>
             <p className="text-[22px] font-semibold" style={{ color: '#e5e5e5' }}>{events.length}</p>
           </div>
-          <div className="px-4 py-3 rounded-lg" style={{ background: '#141414', border: '1px solid #1e1e1e' }}>
+          <div className="admin-squircle-card px-4 py-3" style={{ background: '#141414', border: '1px solid #1e1e1e' }}>
             <div className="flex items-center gap-2 mb-1">
               <div className="w-6 h-6 rounded flex items-center justify-center" style={{ background: 'rgba(52,211,153,0.1)' }}>
                 <Ticket size={13} style={{ color: '#34d399' }} />
@@ -67,7 +67,7 @@ export default function ClubEventsReadOnly({
             </div>
             <p className="text-[22px] font-semibold" style={{ color: '#34d399' }}>{totalTicketsSold}</p>
           </div>
-          <div className="px-4 py-3 rounded-lg" style={{ background: '#141414', border: '1px solid #1e1e1e' }}>
+          <div className="admin-squircle-card px-4 py-3" style={{ background: '#141414', border: '1px solid #1e1e1e' }}>
             <div className="flex items-center gap-2 mb-1">
               <div className="w-6 h-6 rounded flex items-center justify-center" style={{ background: 'rgba(251,191,36,0.1)' }}>
                 <DollarSign size={13} style={{ color: '#fbbf24' }} />
@@ -79,7 +79,7 @@ export default function ClubEventsReadOnly({
         </div>
 
         {/* Tab Switcher */}
-        <div className="flex items-center gap-1 mb-4 p-0.5 rounded-lg w-fit" style={{ background: '#141414', border: '1px solid #1e1e1e' }}>
+        <div className="admin-squircle-sm flex items-center gap-1 mb-4 p-0.5 w-fit" style={{ background: '#141414', border: '1px solid #1e1e1e' }}>
           <button
             onClick={() => setActiveTab("events")}
             className="flex items-center gap-2 px-4 py-1.5 rounded-md text-[13px] font-medium transition-all duration-100 cursor-pointer"
@@ -130,7 +130,7 @@ export default function ClubEventsReadOnly({
               <p className="text-[12px] mt-1" style={{ color: '#555' }}>Contact Breeze Admin to create events for your club</p>
             </div>
           ) : (
-            <div className="rounded-lg overflow-hidden" style={{ border: '1px solid #1e1e1e' }}>
+            <div className="admin-squircle-panel overflow-hidden" style={{ border: '1px solid #1e1e1e' }}>
               {/* Table header */}
               <div className="grid grid-cols-[2fr_1fr_0.8fr_1fr_0.6fr_0.8fr] gap-4 px-4 py-2.5 text-[11px] font-medium uppercase tracking-wider" style={{ background: '#141414', color: '#555', borderBottom: '1px solid #1e1e1e' }}>
                 <div>Event</div>
@@ -226,7 +226,7 @@ export default function ClubEventsReadOnly({
               <p className="text-[13px]" style={{ color: '#555' }}>No approved transactions yet</p>
             </div>
           ) : (
-            <div className="rounded-lg overflow-hidden" style={{ border: '1px solid #1e1e1e' }}>
+            <div className="admin-squircle-panel overflow-hidden" style={{ border: '1px solid #1e1e1e' }}>
               {/* Table header */}
               <div className="grid grid-cols-[1.2fr_1.5fr_2fr_0.8fr] gap-4 px-4 py-2.5 text-[11px] font-medium uppercase tracking-wider" style={{ background: '#141414', color: '#555', borderBottom: '1px solid #1e1e1e' }}>
                 <div>Buyer</div>

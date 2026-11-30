@@ -71,7 +71,7 @@ export default function EventsTable({
     }
 
     return (
-      <div className="rounded-lg overflow-hidden" style={{ border: '1px solid #1e1e1e' }}>
+      <div className="admin-squircle-panel overflow-hidden" style={{ border: '1px solid #1e1e1e' }}>
         {/* Header */}
         <div className="grid grid-cols-[1.8fr_1fr_0.6fr_0.8fr_0.8fr_0.5fr_0.8fr_100px] gap-3 px-4 py-2.5 text-[11px] font-medium uppercase tracking-wider" style={{ background: '#141414', color: '#555', borderBottom: '1px solid #1e1e1e' }}>
           <div>Event</div>
@@ -224,7 +224,7 @@ export default function EventsTable({
       {/* Controls: Tabs & Club Filter */}
       <div className="flex items-center justify-between gap-4 mb-4 flex-wrap">
         {/* Tab switcher */}
-        <div className="flex items-center gap-1 p-0.5 rounded-lg w-fit" style={{ background: '#141414', border: '1px solid #1e1e1e' }}>
+        <div className="admin-squircle-sm flex items-center gap-1 p-0.5 w-fit" style={{ background: '#141414', border: '1px solid #1e1e1e' }}>
           {([
             { key: "all" as const, label: "All", count: allEvents.length },
             { key: "cultural" as const, label: "Cultural", count: culturalEvents.length },

@@ -31,7 +31,7 @@ export default function AdminPageLoader({
         {[1, 2, 3, 4].map((i) => (
           <div
             key={i}
-            className="p-3.5 rounded-lg space-y-2"
+            className="admin-squircle-card p-3.5 space-y-2"
             style={{ background: "#111111", border: "1px solid #1a1a1a" }}
           >
             <div className="h-3 w-16 rounded bg-neutral-800/40 animate-pulse" />
@@ -50,7 +50,7 @@ export default function AdminPageLoader({
       </div>
 
       {/* Table Skeleton */}
-      <div className="rounded-lg overflow-hidden" style={{ border: "1px solid #1a1a1a", background: "#0d0d0d" }}>
+      <div className="admin-squircle-panel overflow-hidden" style={{ border: "1px solid #1a1a1a", background: "#0d0d0d" }}>
         {/* Table Header */}
         <div className="h-9 px-4 flex items-center gap-6" style={{ background: "#121212", borderBottom: "1px solid #1a1a1a" }}>
           <div className="h-3 w-20 rounded bg-neutral-800/50 animate-pulse" />

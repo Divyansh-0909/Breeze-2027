@@ -46,7 +46,7 @@ export default function ContactSubmissionsPage() {
       </div>
 
       {/* Stats */}
-      <div className="flex items-center gap-6 mb-6 px-4 py-3 rounded-lg" style={{ background: '#141414', border: '1px solid #1e1e1e' }}>
+      <div className="admin-squircle-card flex items-center gap-6 mb-6 px-4 py-3" style={{ background: '#141414', border: '1px solid #1e1e1e' }}>
         <div>
           <p className="text-[11px] font-medium uppercase tracking-wider" style={{ color: '#555' }}>Total Messages</p>
           <p className="text-[20px] font-semibold" style={{ color: '#e5e5e5' }}>{submissions.length}</p>
@@ -65,7 +65,7 @@ export default function ContactSubmissionsPage() {
           <p className="text-[13px]" style={{ color: '#555' }}>No contact submissions yet</p>
         </div>
       ) : (
-        <div className="rounded-lg overflow-hidden" style={{ border: '1px solid #1e1e1e' }}>
+        <div className="admin-squircle-panel overflow-hidden" style={{ border: '1px solid #1e1e1e' }}>
           {/* Header */}
           <div className="grid grid-cols-[1fr_1.2fr_1.5fr_1fr_2fr] gap-3 px-4 py-2.5 text-[11px] font-medium uppercase tracking-wider" style={{ background: '#141414', color: '#555', borderBottom: '1px solid #1e1e1e' }}>
             <div>Date</div>
@@ -109,7 +109,7 @@ export default function ContactSubmissionsPage() {
 
       {/* Detail dialog */}
       <Dialog open={!!selectedSubmission} onOpenChange={() => setSelectedSubmission(null)}>
-        <DialogContent className="max-w-[480px] p-0 gap-0" style={{ background: '#141414', border: '1px solid #1e1e1e', color: '#e5e5e5' }}>
+        <DialogContent className="admin-squircle-panel max-w-[480px] p-0 gap-0" style={{ background: '#141414', border: '1px solid #1e1e1e', color: '#e5e5e5' }}>
           <DialogHeader className="px-5 py-4" style={{ borderBottom: '1px solid #1e1e1e' }}>
             <DialogTitle className="text-[15px] font-semibold" style={{ color: '#e5e5e5' }}>
               Message from {selectedSubmission?.name}

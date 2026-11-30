@@ -83,7 +83,7 @@ export default function LoginPage() {
         </div>
 
         {/* Card */}
-        <div className="rounded-xl p-6" style={{ background: '#141414', border: '1px solid #1e1e1e' }}>
+        <div className="admin-squircle-panel p-6" style={{ background: '#141414', border: '1px solid #1e1e1e' }}>
           {errorMsg && (
             <Alert variant="destructive" className="mb-4">
               <AlertCircle />

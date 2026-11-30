@@ -5,8 +5,11 @@ import Link from "next/link";
 import {
   AlertCircle,
   AlertTriangle,
+  Building2,
   CheckCircle2,
   Info,
+  Plus,
+  Upload,
   X,
 } from "lucide-react";
 import type { ColumnMap } from "@/lib/payments/statements";
@@ -26,6 +29,23 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetFooter,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet";
+import PaymentsDashboardSkeleton from "@/components/breeze-admin/PaymentsDashboardSkeleton";
 
 type Account = {
   id: string;
@@ -92,6 +112,7 @@ type NoticeState = {
   title: string;
   message: string;
 };
+type FilterTab = "ALL" | "PENDING" | "REVIEW" | "APPROVED";
 
 const emptyColumns: ColumnMap = {
   date: -1,
@@ -113,13 +134,13 @@ const canonicalColumns: ColumnMap = {
 };
 
 const fieldClass =
-  "w-full rounded-md border border-[#262626] bg-[#0a0a0a] px-3 py-2 text-[13px] text-[#e5e5e5] placeholder:text-[#555] focus:border-[#444] focus:outline-none";
+  "admin-squircle-sm w-full border border-[#262626] bg-[#0a0a0a] px-3 py-2 text-[13px] text-[#e5e5e5] placeholder:text-[#555] focus:border-[#444] focus:outline-none";
 const primaryButtonClass =
-  "inline-flex items-center justify-center gap-1.5 rounded-md bg-[#e5e5e5] px-3.5 py-2 text-[13px] font-medium text-[#0a0a0a] transition-colors hover:bg-[#d4d4d4] disabled:cursor-not-allowed disabled:opacity-40";
+  "admin-squircle-sm inline-flex items-center justify-center gap-1.5 bg-[#e5e5e5] px-3.5 py-1.5 text-[12px] font-medium text-[#0a0a0a] transition-colors hover:bg-[#d4d4d4] disabled:cursor-not-allowed disabled:opacity-40";
 const secondaryButtonClass =
-  "inline-flex items-center justify-center gap-1.5 rounded-md border border-[#262626] bg-[#1a1a1a] px-3 py-2 text-[13px] font-medium text-[#d4d4d4] transition-colors hover:border-[#333] hover:bg-[#222] disabled:cursor-not-allowed disabled:opacity-40";
-const sectionClass =
-  "min-w-0 rounded-xl border border-[#1e1e1e] bg-[#141414] p-5 sm:p-6";
+  "admin-squircle-sm inline-flex items-center justify-center gap-1.5 border border-[#262626] bg-[#1a1a1a] px-3 py-1.5 text-[12px] font-medium text-[#d4d4d4] transition-colors hover:border-[#333] hover:bg-[#222] disabled:cursor-not-allowed disabled:opacity-40";
+const panelClass =
+  "admin-squircle-panel min-w-0 border border-[#1e1e1e] bg-[#141414] p-5";
 
 const sampleAccount: Account = {
   id: "preview-account",
@@ -146,20 +167,43 @@ const sampleOrder: Order = {
   paymentAudits: [],
 };
 
-function statusBadge(order: Order) {
+function statusPillStyle(order: Order) {
   if (order.rejected) {
-    return "border-red-500/25 bg-red-500/10 text-red-400";
+    return {
+      background: "rgba(248,113,113,0.1)",
+      color: "#f87171",
+      border: "1px solid rgba(248,113,113,0.2)",
+    };
   }
-  if (order.paymentStatus === "APPROVED_REVIEW_REQUIRED" || order.paymentStatus === "NEEDS_REVIEW") {
-    return "border-amber-500/25 bg-amber-500/10 text-amber-300";
+  if (
+    order.paymentStatus === "APPROVED_REVIEW_REQUIRED" ||
+    order.paymentStatus === "NEEDS_REVIEW"
+  ) {
+    return {
+      background: "rgba(251,191,36,0.1)",
+      color: "#fbbf24",
+      border: "1px solid rgba(251,191,36,0.2)",
+    };
   }
   if (order.approved || order.paymentStatus === "APPROVED") {
-    return "border-emerald-500/25 bg-emerald-500/10 text-emerald-400";
+    return {
+      background: "rgba(52,211,153,0.1)",
+      color: "#34d399",
+      border: "1px solid rgba(52,211,153,0.2)",
+    };
   }
   if (order.paymentStatus === "AWAITING_STATEMENT") {
-    return "border-sky-500/25 bg-sky-500/10 text-sky-300";
+    return {
+      background: "rgba(56,189,248,0.1)",
+      color: "#38bdf8",
+      border: "1px solid rgba(56,189,248,0.2)",
+    };
   }
-  return "border-[#2a2a2a] bg-[#1a1a1a] text-[#888]";
+  return {
+    background: "#1a1a1a",
+    color: "#888",
+    border: "1px solid #262626",
+  };
 }
 
 export default function PaymentsDashboard({
@@ -167,7 +211,7 @@ export default function PaymentsDashboard({
 }: {
   previewOnly?: boolean;
 }) {
-  const [ready, setReady] = useState(false);
+  const [loaded, setLoaded] = useState(previewOnly);
   const [accounts, setAccounts] = useState<Account[]>(
     previewOnly ? [sampleAccount] : []
   );
@@ -198,7 +242,13 @@ export default function PaymentsDashboard({
   const [jevConfigured, setJevConfigured] = useState(false);
   const [jevModel, setJevModel] = useState<string | null>(null);
   const [jevNotice, setJevNotice] = useState("");
-  const [filter, setFilter] = useState("ALL");
+  const [filter, setFilter] = useState<FilterTab>("ALL");
+  const [accountsSheetOpen, setAccountsSheetOpen] = useState(false);
+  const [importSheetOpen, setImportSheetOpen] = useState(false);
+  const [addAccountOpen, setAddAccountOpen] = useState(false);
+  const [resumeAccountsAfterModal, setResumeAccountsAfterModal] =
+    useState(false);
+  const [accountFormError, setAccountFormError] = useState("");
   const [verifyNotesTarget, setVerifyNotesTarget] = useState<Account | null>(
     null
   );
@@ -229,9 +279,13 @@ export default function PaymentsDashboard({
   }, [previewOnly, request]);
 
   useEffect(() => {
-    setReady(true);
-    void reload().catch((err) => setError(err.message));
-  }, [reload]);
+    if (previewOnly) return;
+    void reload()
+      .catch((err) =>
+        setError(err instanceof Error ? err.message : "Failed to load payments.")
+      )
+      .finally(() => setLoaded(true));
+  }, [previewOnly, reload]);
 
   const post = (url: string, body: unknown, method = "POST") =>
     request(url, {
@@ -240,11 +294,42 @@ export default function PaymentsDashboard({
       body: JSON.stringify(body),
     });
 
+  function openAddAccountDialog(fromSheet: boolean) {
+    setAccountFormError("");
+    setResumeAccountsAfterModal(fromSheet);
+    if (fromSheet) setAccountsSheetOpen(false);
+    setAddAccountOpen(true);
+  }
+
+  function closeAddAccountDialog() {
+    setAddAccountOpen(false);
+    setAccountFormError("");
+    if (resumeAccountsAfterModal) {
+      setResumeAccountsAfterModal(false);
+      setAccountsSheetOpen(true);
+    }
+  }
+
+  function openVerifyNotesDialog(account: Account, fromSheet: boolean) {
+    setResumeAccountsAfterModal(fromSheet);
+    if (fromSheet) setAccountsSheetOpen(false);
+    setVerifyNotesTarget(account);
+  }
+
+  function closeVerifyNotesDialog() {
+    setVerifyNotesTarget(null);
+    if (resumeAccountsAfterModal) {
+      setResumeAccountsAfterModal(false);
+      setAccountsSheetOpen(true);
+    }
+  }
+
   async function addAccount(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = event.currentTarget;
     setBusy("account");
     setError("");
+    setAccountFormError("");
     try {
       const values = Object.fromEntries(new FormData(form).entries());
       if (previewOnly) {
@@ -262,6 +347,7 @@ export default function PaymentsDashboard({
         await reload();
       }
       form.reset();
+      closeAddAccountDialog();
       setNotice({
         variant: "success",
         title: previewOnly ? "Preview account added" : "Account saved",
@@ -270,7 +356,9 @@ export default function PaymentsDashboard({
           : "Account saved. Activate it when ready to receive new orders.",
       });
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to save account.");
+      setAccountFormError(
+        err instanceof Error ? err.message : "Failed to save account."
+      );
     } finally {
       setBusy("");
     }
@@ -539,6 +627,10 @@ export default function PaymentsDashboard({
     }
   }
 
+  if (!loaded && !previewOnly) {
+    return <PaymentsDashboardSkeleton />;
+  }
+
   const activeAssistant = jevModel?.startsWith("cloudflare:") ? "Clef" : "Jev";
   const selected = accounts.find(
     (account) => account.id === (draft?.accountId || accountId)
@@ -561,20 +653,179 @@ export default function PaymentsDashboard({
           : !order.approved && !order.rejected)
   );
 
-  return (
-    <div className="mx-auto w-full max-w-[1200px] px-4 py-6 text-[#e5e5e5] sm:px-8">
-      <fieldset disabled={!ready} className="min-w-0 space-y-6">
-        {/* Header */}
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div>
-            <p className="text-[11px] font-medium uppercase tracking-wider text-[#666]">
-              Breeze 2027 · Payments
+  const tabs: {
+    key: FilterTab;
+    label: string;
+    count: number;
+    accent: string;
+  }[] = [
+    { key: "ALL", label: "All", count: orders.length, accent: "#e5e5e5" },
+    { key: "PENDING", label: "Pending", count: awaitingCount, accent: "#fbbf24" },
+    { key: "REVIEW", label: "Review", count: reviewCount, accent: "#f87171" },
+    { key: "APPROVED", label: "Approved", count: approvedCount, accent: "#34d399" },
+  ];
+
+  const hasOpenOverlay =
+    accountsSheetOpen ||
+    importSheetOpen ||
+    addAccountOpen ||
+    Boolean(verifyNotesTarget);
+
+  function renderStatusAlerts() {
+    if (!error && !notice) return null;
+    return (
+      <div className="space-y-2">
+        {error && (
+          <Alert variant="destructive" className="shadow-xl">
+            <AlertCircle />
+            <AlertTitle>Action failed</AlertTitle>
+            <AlertDescription>{error}</AlertDescription>
+            <AlertAction>
+              <button
+                type="button"
+                aria-label="Dismiss error"
+                onClick={() => setError("")}
+                className="rounded p-1 text-red-300/80 transition-colors hover:bg-red-500/15 hover:text-red-200"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            </AlertAction>
+          </Alert>
+        )}
+        {notice && (
+          <Alert variant={notice.variant} className="shadow-xl">
+            {notice.variant === "success" ? (
+              <CheckCircle2 />
+            ) : notice.variant === "warning" ? (
+              <AlertTriangle />
+            ) : (
+              <Info />
+            )}
+            <AlertTitle>{notice.title}</AlertTitle>
+            <AlertDescription>{notice.message}</AlertDescription>
+            <AlertAction>
+              <button
+                type="button"
+                aria-label="Dismiss update"
+                onClick={() => setNotice(null)}
+                className="rounded p-1 opacity-75 transition-colors hover:bg-white/10 hover:opacity-100"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            </AlertAction>
+          </Alert>
+        )}
+      </div>
+    );
+  }
+
+  function renderAccountCard(account: Account, fromSheet = false) {
+    return (
+      <div
+        key={account.id}
+        className="admin-squircle-card border p-3.5 transition-colors"
+        style={{
+          background: "#0f0f0f",
+          borderColor: account.active ? "rgba(52,211,153,0.35)" : "#222",
+        }}
+      >
+        {/* Compact horizontal top line: Label + order count | Active + Note badges */}
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex min-w-0 items-center gap-2">
+            <strong className="truncate text-[13px] font-semibold text-[#e5e5e5]">
+              {account.label}
+            </strong>
+            {typeof account._count?.transactions === "number" && (
+              <span className="shrink-0 rounded-full border border-[#262626] bg-[#161616] px-2 py-0.5 text-[10px] text-[#888]">
+                {account._count.transactions} order
+                {account._count.transactions === 1 ? "" : "s"}
+              </span>
+            )}
+          </div>
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span
+              className={`rounded-full border px-2 py-0.5 text-[10px] font-medium ${
+                account.active
+                  ? "border-emerald-500/25 bg-emerald-500/10 text-emerald-400"
+                  : "border-[#262626] bg-[#161616] text-[#666]"
+              }`}
+            >
+              {account.active ? "Active" : "Inactive"}
+            </span>
+            <span
+              className={`rounded-full border px-2 py-0.5 text-[10px] font-medium ${
+                account.noteMatchingVerified
+                  ? "border-emerald-500/25 bg-emerald-500/10 text-emerald-300"
+                  : "border-amber-500/25 bg-amber-500/10 text-amber-300"
+              }`}
+            >
+              {account.noteMatchingVerified
+                ? "Notes verified"
+                : "Note test needed"}
+            </span>
+          </div>
+        </div>
+
+        {/* Compact horizontal bottom row: Bank/UPI details | Action buttons */}
+        <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2.5">
+          <div className="min-w-0">
+            <p className="text-[12px] text-[#ccc]">
+              {account.bankName} · •••• {account.accountLast4}
             </p>
-            <h1 className="mt-1 text-[18px] font-semibold tracking-[-0.02em] text-[#e5e5e5]">
+            <p className="mt-0.5 break-all font-mono text-[11px] text-[#777]">
+              {account.payeeName} · {account.upiId}
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-1.5">
+            <button
+              type="button"
+              className={primaryButtonClass}
+              disabled={Boolean(busy)}
+              onClick={() =>
+                void accountAction(
+                  account,
+                  account.active ? "deactivate" : "activate"
+                )
+              }
+            >
+              {account.active ? "Pause new payments" : "Use for new orders"}
+            </button>
+            <button
+              type="button"
+              className={secondaryButtonClass}
+              disabled={Boolean(busy)}
+              onClick={() => {
+                if (account.noteMatchingVerified) {
+                  void accountAction(account, "disableNotes");
+                } else {
+                  openVerifyNotesDialog(account, fromSheet);
+                }
+              }}
+            >
+              {account.noteMatchingVerified
+                ? "Disable note matching"
+                : "Confirm note test"}
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="mx-auto w-full max-w-[1400px] px-4 py-6 text-[#e5e5e5] sm:px-8">
+      <fieldset disabled={!loaded} className="min-w-0 space-y-5">
+        {/* Header — styled to match Transactions & Approved Records */}
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <h1
+              className="text-[18px] font-semibold tracking-[-0.02em]"
+              style={{ color: "#e5e5e5" }}
+            >
               Bank statement matching
             </h1>
-            <p className="mt-0.5 text-[13px] text-[#666]">
-              Manage receiving accounts, import bank statements, and verify exact payment matches.
+            <p className="mt-0.5 text-[13px]" style={{ color: "#666" }}>
+              Manage receiving accounts, import statements, and match orders
             </p>
           </div>
           <button
@@ -588,9 +839,15 @@ export default function PaymentsDashboard({
         </div>
 
         {/* Stats strip */}
-        <div className="flex flex-wrap items-center gap-x-6 gap-y-3 rounded-lg border border-[#1e1e1e] bg-[#141414] px-4 py-3">
+        <div
+          className="admin-squircle-card flex flex-wrap items-center gap-x-6 gap-y-3 px-4 py-3"
+          style={{ background: "#141414", border: "1px solid #1e1e1e" }}
+        >
           <div>
-            <p className="text-[11px] font-medium uppercase tracking-wider text-[#555]">
+            <p
+              className="text-[11px] font-medium uppercase tracking-wider"
+              style={{ color: "#555" }}
+            >
               Active Account
             </p>
             <p
@@ -602,28 +859,37 @@ export default function PaymentsDashboard({
           </div>
           <div className="hidden h-8 w-px bg-[#1e1e1e] sm:block" />
           <div>
-            <p className="text-[11px] font-medium uppercase tracking-wider text-[#555]">
+            <p
+              className="text-[11px] font-medium uppercase tracking-wider"
+              style={{ color: "#555" }}
+            >
               Pending
             </p>
-            <p className="text-[20px] font-semibold text-[#fbbf24]">
+            <p className="text-[20px] font-semibold" style={{ color: "#fbbf24" }}>
               {awaitingCount}
             </p>
           </div>
           <div className="hidden h-8 w-px bg-[#1e1e1e] sm:block" />
           <div>
-            <p className="text-[11px] font-medium uppercase tracking-wider text-[#555]">
+            <p
+              className="text-[11px] font-medium uppercase tracking-wider"
+              style={{ color: "#555" }}
+            >
               Needs Review
             </p>
-            <p className="text-[20px] font-semibold text-[#f87171]">
+            <p className="text-[20px] font-semibold" style={{ color: "#f87171" }}>
               {reviewCount}
             </p>
           </div>
           <div className="hidden h-8 w-px bg-[#1e1e1e] sm:block" />
           <div>
-            <p className="text-[11px] font-medium uppercase tracking-wider text-[#555]">
+            <p
+              className="text-[11px] font-medium uppercase tracking-wider"
+              style={{ color: "#555" }}
+            >
               Approved
             </p>
-            <p className="text-[20px] font-semibold text-[#34d399]">
+            <p className="text-[20px] font-semibold" style={{ color: "#34d399" }}>
               {approvedCount}
             </p>
           </div>
@@ -635,12 +901,12 @@ export default function PaymentsDashboard({
             <AlertTriangle />
             <AlertTitle>Preview mode</AlertTitle>
             <AlertDescription>
-              Fictional records only — no database writes and no real payment approvals.
+              Fictional records only — no database writes or approvals.
             </AlertDescription>
             <AlertAction>
               <Link
                 href="/payments/preview"
-                className="rounded-md border border-amber-500/30 bg-amber-500/10 px-2.5 py-1 text-[12px] font-medium text-amber-200 transition-colors hover:bg-amber-500/20"
+                className="admin-squircle-sm border border-amber-500/30 bg-amber-500/10 px-2.5 py-1 text-[12px] font-medium text-amber-200 transition-colors hover:bg-amber-500/20"
               >
                 Customer preview
               </Link>
@@ -649,968 +915,1159 @@ export default function PaymentsDashboard({
         )}
 
         {/* Sticky status & error alerts */}
-        {(error || notice) && (
-          <div className="sticky top-3 z-30 space-y-2">
-            {error && (
-              <Alert variant="destructive" className="shadow-xl">
-                <AlertCircle />
-                <AlertTitle>Action failed</AlertTitle>
-                <AlertDescription>{error}</AlertDescription>
-                <AlertAction>
-                  <button
-                    type="button"
-                    aria-label="Dismiss error"
-                    onClick={() => setError("")}
-                    className="rounded p-1 text-red-300/80 transition-colors hover:bg-red-500/15 hover:text-red-200"
-                  >
-                    <X className="h-3.5 w-3.5" />
-                  </button>
-                </AlertAction>
-              </Alert>
-            )}
-            {notice && (
-              <Alert variant={notice.variant} className="shadow-xl">
-                {notice.variant === "success" ? (
-                  <CheckCircle2 />
-                ) : notice.variant === "warning" ? (
-                  <AlertTriangle />
-                ) : (
-                  <Info />
-                )}
-                <AlertTitle>{notice.title}</AlertTitle>
-                <AlertDescription>{notice.message}</AlertDescription>
-                <AlertAction>
-                  <button
-                    type="button"
-                    aria-label="Dismiss update"
-                    onClick={() => setNotice(null)}
-                    className="rounded p-1 opacity-75 transition-colors hover:bg-white/10 hover:opacity-100"
-                  >
-                    <X className="h-3.5 w-3.5" />
-                  </button>
-                </AlertAction>
-              </Alert>
-            )}
+        {!hasOpenOverlay && (error || notice) && (
+          <div className="sticky top-3 z-30">
+            {renderStatusAlerts()}
           </div>
         )}
 
-        {/* Receiving accounts */}
-        <section className={sectionClass}>
-          <div className="flex flex-wrap items-start justify-between gap-2">
-            <div>
-              <h2 className="text-[15px] font-semibold text-[#e5e5e5]">
-                Receiving accounts
-              </h2>
-              <p className="mt-1 text-[13px] text-[#666]">
-                Account details stay fixed once created. Activating an account only affects new checkouts.
-              </p>
-            </div>
-            <span className="rounded-full border border-[#262626] bg-[#1a1a1a] px-2.5 py-0.5 text-[11px] font-medium text-[#888]">
-              {accounts.length} account{accounts.length === 1 ? "" : "s"}
-            </span>
-          </div>
-
-          <div className="mt-5 grid gap-4 xl:grid-cols-2">
-            {accounts.map((account) => (
-              <div
-                key={account.id}
-                className="rounded-lg border p-4 transition-colors"
-                style={{
-                  background: "#0f0f0f",
-                  borderColor: account.active
-                    ? "rgba(52,211,153,0.35)"
-                    : "#222",
-                }}
+        {/* Bento Grid: Left = Full-height Payment queue, Right = Receiving accounts (top) + Import statement (bottom) */}
+        <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1.42fr)_minmax(0,1fr)] lg:items-stretch">
+          {/* LEFT PANEL: Payment queue (Transactions-page list style) */}
+          <section className={`${panelClass} flex flex-col`}>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <h2
+                className="text-[15px] font-semibold"
+                style={{ color: "#e5e5e5" }}
               >
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-2 min-w-0">
-                    <strong className="truncate text-[14px] text-[#e5e5e5]">
-                      {account.label}
-                    </strong>
-                    {typeof account._count?.transactions === "number" && (
-                      <span className="rounded-full border border-[#262626] bg-[#161616] px-2 py-0.5 text-[11px] text-[#888]">
-                        {account._count.transactions} order
-                        {account._count.transactions === 1 ? "" : "s"}
+                Payment queue
+              </h2>
+
+              {/* Transactions-style tab switcher */}
+              <div
+                className="admin-squircle-sm flex flex-wrap items-center gap-1 p-0.5"
+                style={{ background: "#0f0f0f", border: "1px solid #1e1e1e" }}
+              >
+                {tabs.map((tab) => {
+                  const active = filter === tab.key;
+                  return (
+                    <button
+                      key={tab.key}
+                      type="button"
+                      onClick={() => setFilter(tab.key)}
+                      className="admin-squircle-sm flex cursor-pointer items-center gap-1.5 px-3 py-1 text-[12px] font-medium transition-all duration-100"
+                      style={{
+                        background: active ? "#1e1e1e" : "transparent",
+                        color: active ? "#e5e5e5" : "#666",
+                      }}
+                    >
+                      <span>{tab.label}</span>
+                      <span
+                        className="rounded-full px-1.5 py-0.5 text-[10px]"
+                        style={{
+                          background: active ? "#2d2d2d" : "#181818",
+                          color: active ? tab.accent : "#555",
+                        }}
+                      >
+                        {tab.count}
                       </span>
-                    )}
-                  </div>
-                  <span
-                    className={`rounded-full border px-2 py-0.5 text-[11px] font-medium ${
-                      account.active
-                        ? "border-emerald-500/25 bg-emerald-500/10 text-emerald-400"
-                        : "border-[#262626] bg-[#161616] text-[#666]"
-                    }`}
-                  >
-                    {account.active ? "Active for new orders" : "Inactive"}
-                  </span>
-                </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
 
-                <p className="mt-2.5 text-[13px] text-[#ccc]">
-                  {account.bankName} · ending {account.accountLast4}
-                </p>
-                <p className="mt-1 break-all font-mono text-[12px] text-[#888]">
-                  {account.payeeName} · {account.upiId}
-                </p>
-
-                <div className="mt-3">
-                  <span
-                    className={`inline-flex items-center rounded-md border px-2 py-0.5 text-[11px] font-medium ${
-                      account.noteMatchingVerified
-                        ? "border-emerald-500/25 bg-emerald-500/10 text-emerald-300"
-                        : "border-amber-500/25 bg-amber-500/10 text-amber-300"
-                    }`}
-                  >
-                    {account.noteMatchingVerified
-                      ? "Order-note matching verified"
-                      : "Order notes need a real payment test"}
-                  </span>
-                </div>
-
-                <div className="mt-4 flex flex-wrap gap-2">
-                  <button
-                    type="button"
-                    className={primaryButtonClass}
-                    disabled={Boolean(busy)}
-                    onClick={() =>
-                      void accountAction(
-                        account,
-                        account.active ? "deactivate" : "activate"
-                      )
+            <div className="mt-3.5 flex flex-wrap gap-2">
+              {accounts.map((account) => (
+                <button
+                  type="button"
+                  key={account.id}
+                  className={secondaryButtonClass}
+                  disabled={Boolean(busy)}
+                  onClick={() => void runAction(() => runMatching(account.id))}
+                >
+                  Recheck {account.label}
+                </button>
+              ))}
+              <button
+                type="button"
+                className={secondaryButtonClass}
+                disabled={Boolean(busy)}
+                onClick={() =>
+                  void runAction(async () => {
+                    if (previewOnly) {
+                      setNotice({
+                        variant: "info",
+                        title: "Preview email check",
+                        message: "Preview: no emails sent.",
+                      });
+                      return;
                     }
-                  >
-                    {account.active ? "Pause new payments" : "Use for new orders"}
-                  </button>
+                    const result = await post("/api/breeze-admin/payments", {
+                      action: "emails",
+                    });
+                    setNotice({
+                      variant: result.configured ? "success" : "warning",
+                      title: result.configured
+                        ? "Email queue processed"
+                        : "Email not configured",
+                      message: result.configured
+                        ? `${result.sent} emails sent; ${result.failed} failed.`
+                        : "Configure email credentials to send queued confirmations.",
+                    });
+                    await reload();
+                  })
+                }
+              >
+                Send queued emails
+              </button>
+            </div>
+
+            {/* Inner queue table matching Transactions & Approved Records */}
+            <div
+              className="admin-squircle-card mt-4 overflow-hidden"
+              style={{ border: "1px solid #1e1e1e", background: "#0d0d0d" }}
+            >
+              {visibleOrders.length === 0 ? (
+                <div className="flex flex-col items-center justify-center py-16">
+                  <p className="text-[13px]" style={{ color: "#555" }}>
+                    No orders in this view
+                  </p>
+                </div>
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="w-full min-w-[600px] text-left text-[13px]">
+                    <thead>
+                      <tr
+                        className="text-[11px] font-medium uppercase tracking-wider"
+                        style={{
+                          background: "#141414",
+                          color: "#555",
+                          borderBottom: "1px solid #1e1e1e",
+                        }}
+                      >
+                        <th className="px-4 py-2.5 font-medium">Order</th>
+                        <th className="px-4 py-2.5 font-medium">Account</th>
+                        <th className="px-4 py-2.5 font-medium">Status</th>
+                        <th className="px-4 py-2.5 text-right font-medium">
+                          Amount
+                        </th>
+                        <th className="px-4 py-2.5 text-right font-medium">
+                          Review
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {visibleOrders.map((order) => (
+                        <tr
+                          key={order.token}
+                          className="align-top transition-colors duration-75 hover:bg-[#141414]"
+                          style={{ borderBottom: "1px solid #1a1a1a" }}
+                        >
+                          <td className="px-4 py-3">
+                            <p
+                              className="font-mono text-[13px] font-medium"
+                              style={{ color: "#e5e5e5" }}
+                            >
+                              {order.paymentReference || "Legacy order"}
+                            </p>
+                            <p
+                              className="mt-0.5 text-[12px]"
+                              style={{ color: "#888" }}
+                            >
+                              {order.name}
+                            </p>
+                            <p className="text-[11px]" style={{ color: "#555" }}>
+                              {order.email}
+                            </p>
+                          </td>
+                          <td
+                            className="px-4 py-3 text-[12px]"
+                            style={{ color: "#888" }}
+                          >
+                            {order.paymentAccount?.label || "Legacy account"}
+                          </td>
+                          <td className="px-4 py-3">
+                            <span
+                              className="inline-flex rounded-full px-2 py-0.5 text-[11px] font-medium"
+                              style={statusPillStyle(order)}
+                            >
+                              {order.paymentStatus.replaceAll("_", " ")}
+                            </span>
+                            {order.paymentReviewReason && (
+                              <p className="mt-1.5 text-[11px] text-amber-300/90">
+                                {order.paymentReviewReason}
+                              </p>
+                            )}
+                            {order.jevLabels?.map((jev, index) => {
+                              const labeler = jev.model?.startsWith(
+                                "cloudflare:"
+                              )
+                                ? "Clef"
+                                : "Jev";
+                              return (
+                                <p
+                                  key={index}
+                                  className="mt-1 text-[11px] text-sky-300"
+                                  title={`${labeler} suggestion only${jev.model ? ` (${jev.model})` : ""}. It never approves or rejects an order.`}
+                                >
+                                  {labeler}:{" "}
+                                  <span className="font-semibold">
+                                    {jev.label}
+                                  </span>{" "}
+                                  ({(jev.confidence * 100).toFixed(0)}%)
+                                  {jev.bankReference ? (
+                                    <span className="font-mono">
+                                      {" "}
+                                      · {jev.bankReference}
+                                    </span>
+                                  ) : null}
+                                </p>
+                              );
+                            })}
+                            <p
+                              className="mt-1.5 font-mono text-[11px]"
+                              style={{ color: "#666" }}
+                            >
+                              Bank:{" "}
+                              {order.bankReference ||
+                                order.claimedBankReference ||
+                                "Not supplied"}
+                            </p>
+                            <details
+                              className="mt-1.5 text-[11px]"
+                              style={{ color: "#666" }}
+                            >
+                              <summary className="cursor-pointer hover:text-[#aaa]">
+                                Audit &amp; email
+                              </summary>
+                              <div className="mt-1 space-y-1 pl-2">
+                                {order.paymentAudits.map((audit, index) => (
+                                  <p key={index}>
+                                    {audit.action} ·{" "}
+                                    {new Date(audit.createdAt).toLocaleString(
+                                      "en-IN"
+                                    )}
+                                  </p>
+                                ))}
+                                {order.paymentEmails.map((email) => (
+                                  <div
+                                    key={email.kind}
+                                    className="flex flex-wrap items-center gap-2"
+                                  >
+                                    <p
+                                      className={
+                                        email.status === "FAILED"
+                                          ? "text-red-400"
+                                          : "text-emerald-400"
+                                      }
+                                    >
+                                      {email.kind}: {email.status}
+                                    </p>
+                                    {email.status === "FAILED" && (
+                                      <button
+                                        type="button"
+                                        className="text-[#e5e5e5] underline hover:text-white disabled:opacity-40"
+                                        disabled={Boolean(busy)}
+                                        onClick={() =>
+                                          void runAction(async () => {
+                                            const result = await post(
+                                              "/api/breeze-admin/payments",
+                                              {
+                                                action: "retryEmail",
+                                                token: order.token,
+                                                kind: email.kind,
+                                              }
+                                            );
+                                            setNotice({
+                                              variant: result.emailSent
+                                                ? "success"
+                                                : "warning",
+                                              title: result.emailSent
+                                                ? "Email sent"
+                                                : "Email retry failed",
+                                              message: result.emailSent
+                                                ? "Email sent."
+                                                : result.emailError ||
+                                                  "Could not send email.",
+                                            });
+                                            await reload();
+                                          })
+                                        }
+                                      >
+                                        Retry email
+                                      </button>
+                                    )}
+                                  </div>
+                                ))}
+                              </div>
+                            </details>
+                          </td>
+                          <td
+                            className="px-4 py-3 text-right text-[13px] font-medium"
+                            style={{
+                              color: order.approved ? "#34d399" : "#e5e5e5",
+                            }}
+                          >
+                            ₹{order.amount}
+                          </td>
+                          <td className="px-4 py-3 text-right text-[12px]">
+                            <Link
+                              className="text-[#ccc] underline hover:text-white"
+                              href={
+                                previewOnly
+                                  ? "/payments/preview"
+                                  : `/checkout?token=${order.token}`
+                              }
+                            >
+                              View checkout
+                            </Link>
+                            {order.approved && !previewOnly && (
+                              <Link
+                                className="mt-1.5 block text-emerald-400 underline hover:text-emerald-300"
+                                href={`/reciept/${order.token}`}
+                              >
+                                Receipt
+                              </Link>
+                            )}
+                            {!order.approved &&
+                              !order.rejected &&
+                              !previewOnly && (
+                                <Link
+                                  className="mt-1.5 block text-amber-300 underline hover:text-amber-200"
+                                  href="/admin/breeze-admin"
+                                >
+                                  Review proof
+                                </Link>
+                              )}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+
+            <div
+              className="mt-auto flex items-center justify-between pt-3 text-[11px]"
+              style={{ color: "#555" }}
+            >
+              <span>
+                Showing {visibleOrders.length} of {orders.length} order
+                {orders.length === 1 ? "" : "s"}
+              </span>
+              <span>Sorted by latest</span>
+            </div>
+          </section>
+
+          {/* RIGHT COLUMN: Top = Collapsed Receiving accounts (active only), Bottom = Import bank statement (single button) */}
+          <div className="flex min-w-0 flex-col gap-5">
+            {/* TOP RIGHT: Receiving accounts (collapsed — active account only) */}
+            <section className={panelClass}>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2
+                  className="text-[15px] font-semibold"
+                  style={{ color: "#e5e5e5" }}
+                >
+                  Receiving accounts
+                </h2>
+                <div className="flex items-center gap-1.5">
                   <button
                     type="button"
                     className={secondaryButtonClass}
-                    disabled={Boolean(busy)}
-                    onClick={() => {
-                      if (account.noteMatchingVerified) {
-                        void accountAction(account, "disableNotes");
-                      } else {
-                        setVerifyNotesTarget(account);
-                      }
-                    }}
+                    onClick={() => setAccountsSheetOpen(true)}
                   >
-                    {account.noteMatchingVerified
-                      ? "Disable note matching"
-                      : "Confirm note test"}
+                    <Building2 className="h-3.5 w-3.5 text-[#888]" />
+                    <span>All accounts</span>
+                    <span className="rounded-full bg-[#242424] px-1.5 py-0.5 text-[10px] text-[#bbb]">
+                      {accounts.length}
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    aria-label="Add receiving account"
+                    title="Add receiving account"
+                    disabled={Boolean(busy)}
+                    onClick={() => openAddAccountDialog(false)}
+                    className="admin-squircle-sm inline-flex h-[30px] w-[30px] items-center justify-center border border-[#262626] bg-[#1a1a1a] text-[#e5e5e5] transition-colors hover:border-[#333] hover:bg-[#222] disabled:cursor-not-allowed disabled:opacity-40"
+                  >
+                    <Plus className="h-4 w-4" />
                   </button>
                 </div>
               </div>
-            ))}
+
+              <div className="mt-3.5">
+                {activeAccount ? (
+                  renderAccountCard(activeAccount, false)
+                ) : accounts.length > 0 ? (
+                  <div
+                    className="admin-squircle-card flex flex-wrap items-center justify-between gap-3 border p-3.5"
+                    style={{ background: "#0f0f0f", borderColor: "#222" }}
+                  >
+                    <div>
+                      <p className="text-[13px] font-medium text-[#e5e5e5]">
+                        No active receiving account
+                      </p>
+                      <p className="mt-0.5 text-[11px] text-[#777]">
+                        Select an account from the list to accept new payments.
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      className={secondaryButtonClass}
+                      onClick={() => setAccountsSheetOpen(true)}
+                    >
+                      Choose account
+                    </button>
+                  </div>
+                ) : (
+                  <div
+                    className="admin-squircle-card flex flex-wrap items-center justify-between gap-3 border p-3.5"
+                    style={{ background: "#0f0f0f", borderColor: "#222" }}
+                  >
+                    <div>
+                      <p className="text-[13px] font-medium text-[#e5e5e5]">
+                        No receiving accounts yet
+                      </p>
+                      <p className="mt-0.5 text-[11px] text-[#777]">
+                        Add a UPI account to generate payment QR codes.
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      className={primaryButtonClass}
+                      onClick={() => openAddAccountDialog(false)}
+                    >
+                      <Plus className="h-3.5 w-3.5" />
+                      <span>Add account</span>
+                    </button>
+                  </div>
+                )}
+              </div>
+            </section>
+
+            {/* BOTTOM RIGHT: Import a bank statement (collapsed — single opener button) */}
+            <section
+              className={`${panelClass} flex flex-1 flex-col justify-between gap-4`}
+            >
+              <div>
+                <h2
+                  className="text-[15px] font-semibold"
+                  style={{ color: "#e5e5e5" }}
+                >
+                  Import a bank statement
+                </h2>
+                <p className="mt-1 text-[12px]" style={{ color: "#666" }}>
+                  PDF or CSV up to 10 MB · verify extracted rows against export
+                </p>
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <button
+                  type="button"
+                  className={primaryButtonClass}
+                  onClick={() => setImportSheetOpen(true)}
+                >
+                  <Upload className="h-3.5 w-3.5" />
+                  <span>
+                    {draft
+                      ? "Continue statement import"
+                      : "Import bank statement"}
+                  </span>
+                </button>
+                {statements.length > 0 && (
+                  <span className="text-[11px]" style={{ color: "#666" }}>
+                    {statements.length} recent import
+                    {statements.length === 1 ? "" : "s"}
+                  </span>
+                )}
+              </div>
+            </section>
+          </div>
+        </div>
+      </fieldset>
+
+      {/* Sheet: Receiving accounts full list */}
+      <Sheet open={accountsSheetOpen} onOpenChange={setAccountsSheetOpen}>
+        <SheetContent
+          side="right"
+          className="admin-squircle-sheet-right flex w-full flex-col gap-0 border-l border-[#1e1e1e] bg-[#141414] p-0 text-[#e5e5e5] sm:max-w-[540px]"
+        >
+          <SheetHeader
+            className="px-5 py-4 pr-12"
+            style={{ borderBottom: "1px solid #1e1e1e" }}
+          >
+            <SheetTitle style={{ color: "#e5e5e5" }}>
+              Receiving accounts
+            </SheetTitle>
+            <SheetDescription style={{ color: "#666" }}>
+              {accounts.length} configured account
+              {accounts.length === 1 ? "" : "s"} · Existing orders keep their
+              original receiving account
+            </SheetDescription>
+          </SheetHeader>
+
+          <div className="flex-1 space-y-3 overflow-y-auto overflow-x-hidden p-5">
+            {renderStatusAlerts()}
+            {accounts.length === 0 ? (
+              <div
+                className="admin-squircle-card border p-5 text-center"
+                style={{ background: "#0f0f0f", borderColor: "#222" }}
+              >
+                <p className="text-[13px] font-medium text-[#e5e5e5]">
+                  No receiving accounts configured
+                </p>
+                <p className="mt-1 text-[12px] text-[#666]">
+                  Add a receiving bank account to activate UPI payments.
+                </p>
+              </div>
+            ) : (
+              <div className="space-y-2.5">
+                {accounts.map((account) => renderAccountCard(account, true))}
+              </div>
+            )}
           </div>
 
-          <details className="mt-5 rounded-lg border border-[#1e1e1e] bg-[#0f0f0f] px-4 py-3">
-            <summary className="cursor-pointer text-[13px] font-medium text-[#e5e5e5]">
-              Add receiving account
-            </summary>
-            <form
-              className="mt-4 grid gap-4 sm:grid-cols-2"
-              onSubmit={addAccount}
-            >
-              {[
-                ["label", "Account label", "Festival collection A"],
-                ["bankName", "Bank name", "Receiving bank"],
-                ["accountLast4", "Last four account digits", "1234"],
-                ["upiId", "Receiving UPI ID", "recipient@bank"],
-                ["payeeName", "Recipient name shown in UPI", "Account holder name"],
-              ].map(([name, label, placeholder]) => (
-                <label key={name} className="space-y-1.5 text-[12px] text-[#aaa]">
-                  <span className="block">{label}</span>
-                  <input
-                    className={fieldClass}
-                    name={name}
-                    placeholder={placeholder}
-                    required
-                    maxLength={name === "accountLast4" ? 4 : 150}
-                    pattern={name === "accountLast4" ? "[0-9]{4}" : undefined}
-                  />
-                </label>
-              ))}
-              <div className="flex items-end">
-                <button
-                  type="submit"
-                  className={primaryButtonClass}
-                  disabled={Boolean(busy)}
-                >
-                  Save account
-                </button>
-              </div>
-            </form>
-          </details>
-        </section>
-
-        {/* Import statement */}
-        <section className={sectionClass}>
-          <h2 className="text-[15px] font-semibold text-[#e5e5e5]">
-            Import statement
-          </h2>
-          <p className="mt-1 text-[13px] text-[#666]">
-            PDF or CSV · up to 10 MB (up to 100 text pages or 10 scanned OCR pages). Keep the bank export open while verifying extraction.
-          </p>
-
-          <form
-            onSubmit={uploadStatement}
-            className="mt-5 flex flex-col gap-4 lg:flex-row lg:items-end"
+          <SheetFooter
+            className="flex-row items-center justify-between gap-2 px-5 py-3.5"
+            style={{
+              background: "rgba(15, 15, 15, 0.7)",
+              borderTop: "1px solid #1e1e1e",
+            }}
           >
-            <label className="flex-1 space-y-1.5 text-[12px] text-[#aaa]">
-              <span className="block">Receiving account</span>
-              <select
-                className={fieldClass}
-                value={accountId}
-                onChange={(event) => {
-                  setAccountId(event.target.value);
-                  setDraft(null);
-                  setNormalized(null);
-                }}
-                required
-              >
-                <option value="">Choose account</option>
-                {accounts.map((account) => (
-                  <option key={account.id} value={account.id}>
-                    {account.label} · {account.bankName} · {account.accountLast4}
-                    {account.active ? " (Active)" : ""}
-                  </option>
-                ))}
-              </select>
-            </label>
+            <span className="text-[11px]" style={{ color: "#666" }}>
+              Only one account accepts new orders at a time
+            </span>
+            <button
+              type="button"
+              className={primaryButtonClass}
+              disabled={Boolean(busy)}
+              onClick={() => openAddAccountDialog(true)}
+            >
+              <Plus className="h-3.5 w-3.5" />
+              <span>Add account</span>
+            </button>
+          </SheetFooter>
+        </SheetContent>
+      </Sheet>
 
-            {!previewOnly && (
-              <label className="flex-1 space-y-1.5 text-[12px] text-[#aaa]">
-                <span className="block">Bank export</span>
-                <input
-                  type="file"
-                  name="file"
-                  accept=".csv,.pdf,text/csv,application/pdf"
-                  required
-                  className="block w-full rounded-md border border-[#262626] bg-[#0a0a0a] px-3 py-1.5 text-[13px] text-[#aaa] file:mr-3 file:rounded file:border-0 file:bg-[#1e1e1e] file:px-2.5 file:py-1 file:text-[12px] file:font-medium file:text-[#e5e5e5]"
-                />
-              </label>
-            )}
+      {/* Sheet: Import a bank statement (full workflow) */}
+      <Sheet open={importSheetOpen} onOpenChange={setImportSheetOpen}>
+        <SheetContent
+          side="right"
+          className="admin-squircle-sheet-right flex w-full flex-col gap-0 border-l border-[#1e1e1e] bg-[#141414] p-0 text-[#e5e5e5] sm:max-w-[740px]"
+        >
+          <SheetHeader
+            className="px-5 py-4 pr-12"
+            style={{ borderBottom: "1px solid #1e1e1e" }}
+          >
+            <SheetTitle style={{ color: "#e5e5e5" }}>
+              Import a bank statement
+            </SheetTitle>
+            <SheetDescription style={{ color: "#666" }}>
+              PDF or CSV up to 10 MB · verify extracted rows against export
+            </SheetDescription>
+          </SheetHeader>
 
-            {previewOnly ? (
-              <button
-                type="button"
-                className={primaryButtonClass}
-                onClick={sampleStatement}
-              >
-                Load sample statement
-              </button>
-            ) : (
-              <button
-                type="submit"
-                className={primaryButtonClass}
-                disabled={Boolean(busy) || !accountId}
-              >
-                {busy === "extract"
-                  ? "Extracting statement…"
-                  : "Extract and preview"}
-              </button>
-            )}
-          </form>
+          <div className="flex-1 space-y-5 overflow-y-auto overflow-x-hidden p-5">
+            {renderStatusAlerts()}
+            <form onSubmit={uploadStatement} className="space-y-3">
+                <label className="block space-y-1 text-[12px] text-[#aaa]">
+                  <span className="block">Receiving account</span>
+                  <select
+                    className={fieldClass}
+                    value={accountId}
+                    onChange={(event) => {
+                      setAccountId(event.target.value);
+                      setDraft(null);
+                      setNormalized(null);
+                    }}
+                    required
+                  >
+                    <option value="">Choose account</option>
+                    {accounts.map((account) => (
+                      <option key={account.id} value={account.id}>
+                        {account.label} · {account.bankName} ·{" "}
+                        {account.accountLast4}
+                        {account.active ? " (Active)" : ""}
+                      </option>
+                    ))}
+                  </select>
+                </label>
 
-          {draft && (
-            <div className="mt-6 space-y-5 border-t border-[#1e1e1e] pt-5">
-              <Alert variant="warning">
-                <AlertTriangle />
-                <AlertTitle>
-                  Verify account: {selected?.label} · {selected?.bankName} ·{" "}
-                  {selected?.accountLast4}
-                </AlertTitle>
-                <AlertDescription>
-                  {draft.warnings.length > 0 ? (
-                    draft.warnings.map((warning) => (
-                      <p key={warning}>{warning}</p>
-                    ))
-                  ) : (
-                    <p>Check extracted columns and values against your original statement.</p>
-                  )}
-                </AlertDescription>
-              </Alert>
+                {!previewOnly && (
+                  <label className="block space-y-1 text-[12px] text-[#aaa]">
+                    <span className="block">Bank export</span>
+                    <input
+                      type="file"
+                      name="file"
+                      accept=".csv,.pdf,text/csv,application/pdf"
+                      required
+                      className="admin-squircle-sm block w-full border border-[#262626] bg-[#0a0a0a] px-3 py-1.5 text-[12px] text-[#aaa] file:mr-3 file:rounded file:border-0 file:bg-[#1e1e1e] file:px-2.5 file:py-1 file:text-[11px] file:font-medium file:text-[#e5e5e5]"
+                    />
+                  </label>
+                )}
 
-              {draft.headers.length > 0 && (
-                <>
-                  <p className="text-[13px] text-[#888]">
-                    {draft.rowCount} extracted row{draft.rowCount === 1 ? "" : "s"}. Map columns below; no orders are approved during preview.
-                  </p>
-                  <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-                    {(Object.keys(columns) as (keyof ColumnMap)[]).map(
-                      (key) => (
-                        <label
-                          className="space-y-1.5 text-[12px] capitalize text-[#aaa]"
-                          key={key}
-                        >
-                          <span className="block">
-                            {key === "reference"
-                              ? "Bank reference / UTR"
-                              : key}
-                          </span>
+                {previewOnly ? (
+                  <button
+                    type="button"
+                    className={primaryButtonClass}
+                    onClick={sampleStatement}
+                  >
+                    Load sample statement
+                  </button>
+                ) : (
+                  <button
+                    type="submit"
+                    className={primaryButtonClass}
+                    disabled={Boolean(busy) || !accountId}
+                  >
+                    {busy === "extract"
+                      ? "Extracting statement…"
+                      : "Extract and preview"}
+                  </button>
+                )}
+              </form>
+
+              {draft && (
+                <div className="mt-5 space-y-4 border-t border-[#1e1e1e] pt-4">
+                  <Alert variant="warning">
+                    <AlertTriangle />
+                    <AlertTitle>
+                      Verify account: {selected?.label} · {selected?.bankName} ·{" "}
+                      {selected?.accountLast4}
+                    </AlertTitle>
+                    <AlertDescription>
+                      {draft.warnings.length > 0 ? (
+                        draft.warnings.map((warning) => (
+                          <p key={warning}>{warning}</p>
+                        ))
+                      ) : (
+                        <p>
+                          Check extracted columns and values against your
+                          original statement.
+                        </p>
+                      )}
+                    </AlertDescription>
+                  </Alert>
+
+                  {draft.headers.length > 0 && (
+                    <>
+                      <p className="text-[12px] text-[#888]">
+                        {draft.rowCount} extracted row
+                        {draft.rowCount === 1 ? "" : "s"}. Map columns below; no
+                        orders are approved during preview.
+                      </p>
+                      <div className="grid gap-2.5 sm:grid-cols-2">
+                        {(Object.keys(columns) as (keyof ColumnMap)[]).map(
+                          (key) => (
+                            <label
+                              className="space-y-1 text-[11px] capitalize text-[#aaa]"
+                              key={key}
+                            >
+                              <span className="block">
+                                {key === "reference"
+                                  ? "Bank reference / UTR"
+                                  : key}
+                              </span>
+                              <select
+                                className={fieldClass}
+                                value={columns[key]}
+                                onChange={(event) => {
+                                  setColumns((previous) => ({
+                                    ...previous,
+                                    [key]: Number(event.target.value),
+                                  }));
+                                  setNormalized(null);
+                                  setExtractionConfirmed(false);
+                                }}
+                              >
+                                <option value={-1}>Not present</option>
+                                {draft.headers.map((header, index) => (
+                                  <option key={index} value={index}>
+                                    {index + 1}. {header || "Unnamed column"}
+                                  </option>
+                                ))}
+                              </select>
+                            </label>
+                          )
+                        )}
+                        <label className="space-y-1 text-[11px] text-[#aaa]">
+                          <span className="block">Date order</span>
                           <select
                             className={fieldClass}
-                            value={columns[key]}
+                            value={dateOrder}
                             onChange={(event) => {
-                              setColumns((previous) => ({
-                                ...previous,
-                                [key]: Number(event.target.value),
-                              }));
+                              setDateOrder(
+                                event.target.value as "DMY" | "MDY"
+                              );
                               setNormalized(null);
                               setExtractionConfirmed(false);
                             }}
                           >
-                            <option value={-1}>Not present</option>
-                            {draft.headers.map((header, index) => (
-                              <option key={index} value={index}>
-                                {index + 1}. {header || "Unnamed column"}
-                              </option>
-                            ))}
+                            <option value="DMY">Day / month / year</option>
+                            <option value="MDY">Month / day / year</option>
                           </select>
                         </label>
-                      )
-                    )}
-                    <label className="space-y-1.5 text-[12px] text-[#aaa]">
-                      <span className="block">Date order</span>
-                      <select
-                        className={fieldClass}
-                        value={dateOrder}
-                        onChange={(event) => {
-                          setDateOrder(event.target.value as "DMY" | "MDY");
-                          setNormalized(null);
-                          setExtractionConfirmed(false);
-                        }}
-                      >
-                        <option value="DMY">Day / month / year</option>
-                        <option value="MDY">Month / day / year</option>
-                      </select>
-                    </label>
-                  </div>
+                      </div>
 
-                  <div className="overflow-x-auto rounded-lg border border-[#1e1e1e]">
-                    <table className="w-full text-left text-[12px]">
-                      <thead className="bg-[#0f0f0f] text-[#888]">
-                        <tr>
-                          {draft.headers.map((header, index) => (
-                            <th
-                              className="border-b border-[#1e1e1e] px-3 py-2 font-medium"
-                              key={index}
-                            >
-                              {header}
-                            </th>
-                          ))}
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {draft.rows.slice(0, 8).map((row, index) => (
-                          <tr key={index} className="hover:bg-[#1a1a1a]/50">
-                            {row.map((cell, column) => (
-                              <td
-                                key={column}
-                                className="max-w-xs border-b border-[#1a1a1a] px-3 py-2 text-[#ccc]"
-                              >
-                                {cell}
-                              </td>
+                      <div className="admin-squircle-card overflow-x-auto border border-[#1e1e1e]">
+                        <table className="w-full text-left text-[12px]">
+                          <thead className="bg-[#0f0f0f] text-[#888]">
+                            <tr>
+                              {draft.headers.map((header, index) => (
+                                <th
+                                  className="border-b border-[#1e1e1e] px-3 py-2 font-medium"
+                                  key={index}
+                                >
+                                  {header}
+                                </th>
+                              ))}
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {draft.rows.slice(0, 8).map((row, index) => (
+                              <tr key={index} className="hover:bg-[#1a1a1a]/50">
+                                {row.map((cell, column) => (
+                                  <td
+                                    key={column}
+                                    className="max-w-xs border-b border-[#1a1a1a] px-3 py-2 text-[#ccc]"
+                                  >
+                                    {cell}
+                                  </td>
+                                ))}
+                              </tr>
                             ))}
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                </>
-              )}
-
-              <details
-                open={!draft.headers.length}
-                className="rounded-lg border border-[#1e1e1e] bg-[#0f0f0f] px-4 py-3"
-              >
-                <summary className="cursor-pointer text-[13px] font-medium text-[#e5e5e5]">
-                  Extracted text and corrected CSV
-                </summary>
-                <pre className="mt-3 max-h-52 overflow-auto whitespace-pre-wrap rounded-md border border-[#1e1e1e] bg-[#0a0a0a] p-3 text-[12px] text-[#aaa]">
-                  {draft.sourceText}
-                </pre>
-                <p className="my-3 text-[12px] text-[#888]">
-                  If columns or wrapped lines were not read correctly, paste corrected CSV using this exact header:{" "}
-                  <code className="rounded bg-[#1a1a1a] px-1.5 py-0.5 text-[#e5e5e5]">
-                    Date,Description,Credit,Debit,Bank Reference
-                  </code>
-                  .
-                </p>
-                <textarea
-                  className={fieldClass + " min-h-36 font-mono"}
-                  value={correctedCsv}
-                  onChange={(event) => {
-                    setCorrectedCsv(event.target.value);
-                    setNormalized(null);
-                    setExtractionConfirmed(false);
-                  }}
-                  placeholder={
-                    "Date,Description,Credit,Debit,Bank Reference\n07/10/2026,UPI BREEZE BZ27ABCDEFGHJK,800.00,,627912345678"
-                  }
-                />
-                <button
-                  type="button"
-                  className={secondaryButtonClass + " mt-3"}
-                  disabled={Boolean(busy) || !correctedCsv.trim()}
-                  onClick={() => void previewStatement(true)}
-                >
-                  Preview corrected CSV
-                </button>
-              </details>
-
-              {draft.headers.length > 0 && (
-                <button
-                  type="button"
-                  className={primaryButtonClass}
-                  disabled={Boolean(busy)}
-                  onClick={() => void previewStatement()}
-                >
-                  Validate mapped rows
-                </button>
-              )}
-
-              {normalized && (
-                <div className="space-y-4 rounded-lg border border-[#1e1e1e] bg-[#0f0f0f] p-4">
-                  <p className="text-[13px] text-[#ccc]">
-                    <strong className="text-[#e5e5e5]">
-                      {normalized.transactionCount}
-                    </strong>{" "}
-                    transactions · {normalized.errorCount} invalid rows ·{" "}
-                    {normalized.ignored} zero/summary rows ignored. Showing{" "}
-                    {normalized.transactionCount ? normalized.offset + 1 : 0}–
-                    {Math.min(
-                      normalized.offset + 100,
-                      normalized.transactionCount
-                    )}
-                    .
-                  </p>
-
-                  {normalized.errors.length > 0 && (
-                    <Alert variant="destructive">
-                      <AlertCircle />
-                      <AlertTitle>
-                        {normalized.errors.length} invalid row
-                        {normalized.errors.length === 1 ? "" : "s"}
-                      </AlertTitle>
-                      <AlertDescription>
-                        {normalized.errors.map((rowErr) => (
-                          <p key={rowErr.row}>
-                            Row {rowErr.row}: {rowErr.message}
-                          </p>
-                        ))}
-                      </AlertDescription>
-                    </Alert>
+                          </tbody>
+                        </table>
+                      </div>
+                    </>
                   )}
 
-                  <div className="overflow-x-auto rounded-lg border border-[#1e1e1e]">
-                    <table className="w-full text-left text-[13px]">
-                      <thead className="bg-[#141414] text-[11px] uppercase tracking-wider text-[#666]">
-                        <tr>
-                          {[
-                            "Row",
-                            "Date",
-                            "Direction",
-                            "Amount",
-                            "Bank reference",
-                            "Order code",
-                          ].map((label) => (
-                            <th
-                              className="border-b border-[#1e1e1e] px-3 py-2 font-medium"
-                              key={label}
-                            >
-                              {label}
-                            </th>
-                          ))}
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {normalized.normalized.map((row) => (
-                          <tr
-                            key={row.sourceRow}
-                            className="hover:bg-[#1a1a1a]/50"
-                          >
-                            <td className="border-b border-[#1a1a1a] px-3 py-2 text-[#888]">
-                              {row.sourceRow}
-                            </td>
-                            <td className="border-b border-[#1a1a1a] px-3 py-2 text-[#ccc]">
-                              {row.bookedAt.slice(0, 10)}
-                            </td>
-                            <td className="border-b border-[#1a1a1a] px-3 py-2">
-                              <span
-                                className={
-                                  row.direction === "CREDIT"
-                                    ? "text-emerald-400"
-                                    : "text-red-400"
-                                }
-                              >
-                                {row.direction}
-                              </span>
-                            </td>
-                            <td className="border-b border-[#1a1a1a] px-3 py-2 font-medium text-[#e5e5e5]">
-                              ₹{(Number(row.amountPaise) / 100).toFixed(2)}
-                            </td>
-                            <td className="border-b border-[#1a1a1a] px-3 py-2 font-mono text-[12px] text-[#ccc]">
-                              {row.bankReference || (
-                                <span className="text-amber-300">
-                                  Missing — review
-                                </span>
-                              )}
-                            </td>
-                            <td className="border-b border-[#1a1a1a] px-3 py-2 font-mono text-[12px] text-[#ccc]">
-                              {row.orderReferences.join(", ") || "Not present"}
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
+                  <details
+                    open={!draft.headers.length}
+                    className="admin-squircle-card border border-[#1e1e1e] bg-[#0f0f0f] px-3.5 py-2.5"
+                  >
+                    <summary className="cursor-pointer text-[12px] font-medium text-[#e5e5e5]">
+                      Extracted text and corrected CSV
+                    </summary>
+                    <pre className="admin-squircle-sm mt-3 max-h-48 overflow-auto whitespace-pre-wrap border border-[#1e1e1e] bg-[#0a0a0a] p-3 text-[11px] text-[#aaa]">
+                      {draft.sourceText}
+                    </pre>
+                    <p className="my-2.5 text-[11px] text-[#888]">
+                      Paste corrected CSV if needed using header:{" "}
+                      <code className="rounded bg-[#1a1a1a] px-1.5 py-0.5 text-[#e5e5e5]">
+                        Date,Description,Credit,Debit,Bank Reference
+                      </code>
+                    </p>
+                    <textarea
+                      className={fieldClass + " min-h-32 font-mono text-[12px]"}
+                      value={correctedCsv}
+                      onChange={(event) => {
+                        setCorrectedCsv(event.target.value);
+                        setNormalized(null);
+                        setExtractionConfirmed(false);
+                      }}
+                      placeholder={
+                        "Date,Description,Credit,Debit,Bank Reference\n07/10/2026,UPI BREEZE BZ27ABCDEFGHJK,800.00,,627912345678"
+                      }
+                    />
+                    <button
+                      type="button"
+                      className={secondaryButtonClass + " mt-2.5"}
+                      disabled={Boolean(busy) || !correctedCsv.trim()}
+                      onClick={() => void previewStatement(true)}
+                    >
+                      Preview corrected CSV
+                    </button>
+                  </details>
 
-                  {normalized.transactionCount > 100 && (
-                    <div className="flex gap-3">
+                  {draft.headers.length > 0 && (
+                    <button
+                      type="button"
+                      className={primaryButtonClass}
+                      disabled={Boolean(busy)}
+                      onClick={() => void previewStatement()}
+                    >
+                      Validate mapped rows
+                    </button>
+                  )}
+
+                  {normalized && (
+                    <div className="admin-squircle-card space-y-3.5 border border-[#1e1e1e] bg-[#0f0f0f] p-3.5">
+                      <p className="text-[12px] text-[#ccc]">
+                        <strong className="text-[#e5e5e5]">
+                          {normalized.transactionCount}
+                        </strong>{" "}
+                        transactions · {normalized.errorCount} invalid ·{" "}
+                        {normalized.ignored} ignored (showing{" "}
+                        {normalized.transactionCount
+                          ? normalized.offset + 1
+                          : 0}
+                        –
+                        {Math.min(
+                          normalized.offset + 100,
+                          normalized.transactionCount
+                        )}
+                        )
+                      </p>
+
+                      {normalized.errors.length > 0 && (
+                        <Alert variant="destructive">
+                          <AlertCircle />
+                          <AlertTitle>
+                            {normalized.errors.length} invalid row
+                            {normalized.errors.length === 1 ? "" : "s"}
+                          </AlertTitle>
+                          <AlertDescription>
+                            {normalized.errors.map((rowErr) => (
+                              <p key={rowErr.row}>
+                                Row {rowErr.row}: {rowErr.message}
+                              </p>
+                            ))}
+                          </AlertDescription>
+                        </Alert>
+                      )}
+
+                      <div className="admin-squircle-sm overflow-x-auto border border-[#1e1e1e]">
+                        <table className="w-full text-left text-[12px]">
+                          <thead className="bg-[#141414] text-[10px] uppercase tracking-wider text-[#666]">
+                            <tr>
+                              {[
+                                "Row",
+                                "Date",
+                                "Type",
+                                "Amount",
+                                "Bank ref",
+                                "Order",
+                              ].map((label) => (
+                                <th
+                                  className="border-b border-[#1e1e1e] px-2.5 py-2 font-medium"
+                                  key={label}
+                                >
+                                  {label}
+                                </th>
+                              ))}
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {normalized.normalized.map((row) => (
+                              <tr
+                                key={row.sourceRow}
+                                className="hover:bg-[#1a1a1a]/50"
+                              >
+                                <td className="border-b border-[#1a1a1a] px-2.5 py-2 text-[#888]">
+                                  {row.sourceRow}
+                                </td>
+                                <td className="border-b border-[#1a1a1a] px-2.5 py-2 text-[#ccc]">
+                                  {row.bookedAt.slice(0, 10)}
+                                </td>
+                                <td className="border-b border-[#1a1a1a] px-2.5 py-2">
+                                  <span
+                                    className={
+                                      row.direction === "CREDIT"
+                                        ? "text-emerald-400"
+                                        : "text-red-400"
+                                    }
+                                  >
+                                    {row.direction}
+                                  </span>
+                                </td>
+                                <td className="border-b border-[#1a1a1a] px-2.5 py-2 font-medium text-[#e5e5e5]">
+                                  ₹{(Number(row.amountPaise) / 100).toFixed(2)}
+                                </td>
+                                <td className="border-b border-[#1a1a1a] px-2.5 py-2 font-mono text-[11px] text-[#ccc]">
+                                  {row.bankReference || (
+                                    <span className="text-amber-300">
+                                      Missing
+                                    </span>
+                                  )}
+                                </td>
+                                <td className="border-b border-[#1a1a1a] px-2.5 py-2 font-mono text-[11px] text-[#ccc]">
+                                  {row.orderReferences.join(", ") || "—"}
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+
+                      {normalized.transactionCount > 100 && (
+                        <div className="flex gap-2">
+                          <button
+                            type="button"
+                            className={secondaryButtonClass}
+                            disabled={Boolean(busy) || normalized.offset === 0}
+                            onClick={() =>
+                              void previewStatement(
+                                false,
+                                Math.max(0, normalized.offset - 100)
+                              )
+                            }
+                          >
+                            Previous 100
+                          </button>
+                          <button
+                            type="button"
+                            className={secondaryButtonClass}
+                            disabled={
+                              Boolean(busy) ||
+                              normalized.offset + 100 >=
+                                normalized.transactionCount
+                            }
+                            onClick={() =>
+                              void previewStatement(
+                                false,
+                                normalized.offset + 100
+                              )
+                            }
+                          >
+                            Next 100
+                          </button>
+                        </div>
+                      )}
+
+                      <div className="space-y-2 pt-1">
+                        <label className="flex items-start gap-2 text-[12px] text-[#ccc]">
+                          <input
+                            type="checkbox"
+                            className="mt-0.5 h-3.5 w-3.5 rounded border-[#333] bg-[#0a0a0a]"
+                            checked={accountConfirmed}
+                            onChange={(event) =>
+                              setAccountConfirmed(event.target.checked)
+                            }
+                          />
+                          <span>
+                            This is the bank statement for {selected?.label},
+                            account ending {selected?.accountLast4}.
+                          </span>
+                        </label>
+                        <label className="flex items-start gap-2 text-[12px] text-[#ccc]">
+                          <input
+                            type="checkbox"
+                            className="mt-0.5 h-3.5 w-3.5 rounded border-[#333] bg-[#0a0a0a]"
+                            checked={extractionConfirmed}
+                            onChange={(event) =>
+                              setExtractionConfirmed(event.target.checked)
+                            }
+                          />
+                          <span>
+                            I checked all extracted rows, references, dates, and
+                            credit/debit amounts against the original statement.
+                          </span>
+                        </label>
+                      </div>
+
                       <button
                         type="button"
-                        className={secondaryButtonClass}
-                        disabled={Boolean(busy) || normalized.offset === 0}
-                        onClick={() =>
-                          void previewStatement(
-                            false,
-                            Math.max(0, normalized.offset - 100)
-                          )
-                        }
-                      >
-                        Previous 100 rows
-                      </button>
-                      <button
-                        type="button"
-                        className={secondaryButtonClass}
+                        className={primaryButtonClass}
                         disabled={
                           Boolean(busy) ||
-                          normalized.offset + 100 >= normalized.transactionCount
+                          draft.reviewed ||
+                          !accountConfirmed ||
+                          !extractionConfirmed ||
+                          normalized.errorCount > 0 ||
+                          normalized.transactionCount === 0
                         }
-                        onClick={() =>
-                          void previewStatement(false, normalized.offset + 100)
-                        }
+                        onClick={() => void importStatement()}
                       >
-                        Next 100 rows
+                        {busy === "import"
+                          ? "Importing and matching…"
+                          : draft.reviewed
+                            ? "Statement already imported"
+                            : "Import and automatically match payments"}
                       </button>
                     </div>
                   )}
 
-                  <div className="space-y-2 pt-1">
-                    <label className="flex items-start gap-2.5 text-[13px] text-[#ccc]">
-                      <input
-                        type="checkbox"
-                        className="mt-0.5 h-4 w-4 rounded border-[#333] bg-[#0a0a0a]"
-                        checked={accountConfirmed}
-                        onChange={(event) =>
-                          setAccountConfirmed(event.target.checked)
-                        }
-                      />
-                      <span>
-                        This is the bank statement for {selected?.label}, account ending {selected?.accountLast4}.
-                      </span>
-                    </label>
-                    <label className="flex items-start gap-2.5 text-[13px] text-[#ccc]">
-                      <input
-                        type="checkbox"
-                        className="mt-0.5 h-4 w-4 rounded border-[#333] bg-[#0a0a0a]"
-                        checked={extractionConfirmed}
-                        onChange={(event) =>
-                          setExtractionConfirmed(event.target.checked)
-                        }
-                      />
-                      <span>
-                        I checked all extracted rows, references, dates, and credit/debit amounts against the original statement.
-                      </span>
-                    </label>
+                  <div className="space-y-2">
+                    <button
+                      type="button"
+                      className={secondaryButtonClass}
+                      disabled={
+                        Boolean(busy) ||
+                        !draft.rows.length ||
+                        (!jevConfigured && !previewOnly)
+                      }
+                      onClick={() =>
+                        void runAction(async () => {
+                          if (previewOnly) {
+                            setJevNotice(
+                              "Preview: Clef/Jev supplies a review suggestion; it cannot approve an order."
+                            );
+                            return;
+                          }
+                          const result = await post(
+                            "/api/breeze-admin/payments/statements",
+                            {
+                              action: "jev",
+                              statementId: draft.statementId,
+                              rowIndex: 0,
+                              correctedCsv: correctedCsv || undefined,
+                            }
+                          );
+                          setJevNotice(
+                            result.enabled
+                              ? `First row: ${result.classification}, confidence ${(result.confidence * 100).toFixed(1)}%, ${result.inputTokens} input tokens (${result.providerModel}). Suggestion only.`
+                              : result.message
+                          );
+                        })
+                      }
+                    >
+                      Ask {activeAssistant} about the first extracted row
+                    </button>
+                    {jevNotice ? (
+                      <Alert variant="info">
+                        <Info />
+                        <AlertTitle>{activeAssistant} review</AlertTitle>
+                        <AlertDescription>{jevNotice}</AlertDescription>
+                      </Alert>
+                    ) : (
+                      <p className="text-[11px] text-[#666]">
+                        {jevConfigured
+                          ? `${activeAssistant} configured (${jevModel}). Suggestions never approve orders.`
+                          : "Add CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN in env for optional Clef review."}
+                      </p>
+                    )}
                   </div>
-
-                  <p className="text-[12px] text-[#888]">
-                    Importing starts automatic matching. Exact eligible credits confirm orders; conflicts and missing references stay for review.
-                  </p>
-                  <button
-                    type="button"
-                    className={primaryButtonClass}
-                    disabled={
-                      Boolean(busy) ||
-                      draft.reviewed ||
-                      !accountConfirmed ||
-                      !extractionConfirmed ||
-                      normalized.errorCount > 0 ||
-                      normalized.transactionCount === 0
-                    }
-                    onClick={() => void importStatement()}
-                  >
-                    {busy === "import"
-                      ? "Importing and matching…"
-                      : draft.reviewed
-                        ? "Statement already imported"
-                        : "Import and automatically match payments"}
-                  </button>
                 </div>
               )}
 
-              <div className="space-y-2.5">
-                <button
-                  type="button"
-                  className={secondaryButtonClass}
-                  disabled={
-                    Boolean(busy) ||
-                    !draft.rows.length ||
-                    (!jevConfigured && !previewOnly)
-                  }
-                  onClick={() =>
-                    void runAction(async () => {
-                      if (previewOnly) {
-                        setJevNotice(
-                          "Preview: Clef/Jev supplies a review suggestion; it cannot approve an order."
-                        );
-                        return;
-                      }
-                      const result = await post(
-                        "/api/breeze-admin/payments/statements",
-                        {
-                          action: "jev",
-                          statementId: draft.statementId,
-                          rowIndex: 0,
-                          correctedCsv: correctedCsv || undefined,
-                        }
-                      );
-                      setJevNotice(
-                        result.enabled
-                          ? `First row: ${result.classification}, confidence ${(result.confidence * 100).toFixed(1)}%, ${result.inputTokens} input tokens (${result.providerModel}). Suggestion only.`
-                          : result.message
-                      );
-                    })
-                  }
-                >
-                  Ask {activeAssistant} about the first extracted row
-                </button>
-                {jevNotice ? (
-                  <Alert variant="info">
-                    <Info />
-                    <AlertTitle>{activeAssistant} review</AlertTitle>
-                    <AlertDescription>{jevNotice}</AlertDescription>
-                  </Alert>
-                ) : (
-                  <p className="text-[12px] text-[#666]">
-                    {jevConfigured
-                      ? `${activeAssistant} is configured (${jevModel}). Review suggestions never override exact matching rules.`
-                      : "Add CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN (Clef) in the server environment to enable optional review suggestions."}
-                  </p>
-                )}
-              </div>
-            </div>
-          )}
-        </section>
-
-        {/* Payment queue */}
-        <section className={sectionClass}>
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <h2 className="text-[15px] font-semibold text-[#e5e5e5]">
-                Payment queue
-              </h2>
-              <p className="mt-0.5 text-[12px] text-[#666]">
-                Latest 100 orders and reconciliation status
-              </p>
-            </div>
-            <div className="flex flex-wrap gap-2">
-              <select
-                className="rounded-md border border-[#262626] bg-[#0a0a0a] px-3 py-1.5 text-[13px] text-[#e5e5e5]"
-                aria-label="Filter orders"
-                value={filter}
-                onChange={(event) => setFilter(event.target.value)}
-              >
-                <option value="ALL">Latest 100 orders</option>
-                <option value="PENDING">Awaiting confirmation</option>
-                <option value="REVIEW">Needs review</option>
-                <option value="APPROVED">Approved</option>
-              </select>
-              <button
-                type="button"
-                className={secondaryButtonClass}
-                disabled={Boolean(busy)}
-                onClick={() => void runAction(reload)}
-              >
-                Refresh
-              </button>
-            </div>
+              {statements.length > 0 && (
+                <div className="mt-5 border-t border-[#1e1e1e] pt-4">
+                  <h3 className="text-[12px] font-semibold text-[#ccc]">
+                    Recent imports
+                  </h3>
+                  <ul className="mt-2 space-y-1.5 text-[12px] text-[#aaa]">
+                    {statements.map((statement) => (
+                      <li
+                        key={statement.id}
+                        className="admin-squircle-sm flex flex-wrap items-center justify-between gap-2 border border-[#1e1e1e] bg-[#0f0f0f] px-3 py-1.5"
+                      >
+                        <span className="truncate">
+                          <strong className="text-[#e5e5e5]">
+                            {statement.filename}
+                          </strong>{" "}
+                          · {statement.account.label}
+                        </span>
+                        <span
+                          className={`rounded-full border px-2 py-0.5 text-[10px] font-medium ${
+                            statement.reviewed
+                              ? "border-emerald-500/25 bg-emerald-500/10 text-emerald-400"
+                              : "border-amber-500/25 bg-amber-500/10 text-amber-300"
+                          }`}
+                        >
+                          {statement.reviewed ? "Imported" : "Draft"}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
           </div>
+        </SheetContent>
+      </Sheet>
 
-          <div className="my-4 flex flex-wrap gap-2">
-            {accounts.map((account) => (
-              <button
-                type="button"
-                key={account.id}
-                className={secondaryButtonClass}
-                disabled={Boolean(busy)}
-                onClick={() => void runAction(() => runMatching(account.id))}
-              >
-                Recheck {account.label}
-              </button>
-            ))}
-            <button
-              type="button"
-              className={secondaryButtonClass}
-              disabled={Boolean(busy)}
-              onClick={() =>
-                void runAction(async () => {
-                  if (previewOnly) {
-                    setNotice({
-                      variant: "info",
-                      title: "Preview email check",
-                      message: "Preview: no emails sent.",
-                    });
-                    return;
-                  }
-                  const result = await post("/api/breeze-admin/payments", {
-                    action: "emails",
-                  });
-                  setNotice({
-                    variant: result.configured ? "success" : "warning",
-                    title: result.configured
-                      ? "Email queue processed"
-                      : "Email not configured",
-                    message: result.configured
-                      ? `${result.sent} emails sent; ${result.failed} failed.`
-                      : "Configure email credentials to send queued confirmations.",
-                  });
-                  await reload();
-                })
-              }
+      {/* Dialog: Add receiving account */}
+      <Dialog
+        open={addAccountOpen}
+        onOpenChange={(open) => {
+          if (!open) closeAddAccountDialog();
+        }}
+      >
+        <DialogContent
+          className="gap-0 p-0 sm:max-w-[480px]"
+          style={{
+            background: "#141414",
+            border: "1px solid #1e1e1e",
+            color: "#e5e5e5",
+          }}
+        >
+          <DialogHeader
+            className="px-5 py-4 pr-12"
+            style={{ borderBottom: "1px solid #1e1e1e" }}
+          >
+            <DialogTitle
+              className="text-[15px] font-semibold"
+              style={{ color: "#e5e5e5" }}
             >
-              Send queued emails
-            </button>
-          </div>
+              Add receiving account
+            </DialogTitle>
+            <DialogDescription
+              className="mt-0.5 text-[12px]"
+              style={{ color: "#666" }}
+            >
+              Saved accounts stay inactive until you enable them for new orders.
+            </DialogDescription>
+          </DialogHeader>
 
-          <div className="overflow-x-auto rounded-lg border border-[#1e1e1e]">
-            <table className="w-full text-left text-[13px]">
-              <thead className="bg-[#0f0f0f] text-[11px] uppercase tracking-wider text-[#666]">
-                <tr>
-                  {[
-                    "Order / customer",
-                    "Account / amount",
-                    "Status / evidence",
-                    "Review",
-                  ].map((label) => (
-                    <th
-                      className="border-b border-[#1e1e1e] px-3 py-2.5 font-medium"
-                      key={label}
-                    >
-                      {label}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {visibleOrders.map((order) => (
-                  <tr
-                    key={order.token}
-                    className="align-top transition-colors hover:bg-[#1a1a1a]/40"
-                  >
-                    <td className="border-b border-[#1a1a1a] px-3 py-3">
-                      <p className="font-mono font-semibold text-[#e5e5e5]">
-                        {order.paymentReference || "Legacy order"}
-                      </p>
-                      <p className="mt-1 text-[#d4d4d4]">{order.name}</p>
-                      <p className="text-[12px] text-[#666]">{order.email}</p>
-                    </td>
-                    <td className="border-b border-[#1a1a1a] px-3 py-3">
-                      <p className="text-[#ccc]">
-                        {order.paymentAccount?.label || "Legacy account"}
-                      </p>
-                      <p className="mt-1 font-medium text-emerald-400">
-                        ₹{order.amount}
-                      </p>
-                    </td>
-                    <td className="border-b border-[#1a1a1a] px-3 py-3">
-                      <span
-                        className={`inline-flex rounded-full border px-2 py-0.5 text-[11px] font-medium ${statusBadge(order)}`}
-                      >
-                        {order.paymentStatus.replaceAll("_", " ")}
-                      </span>
-                      {order.paymentReviewReason && (
-                        <p className="mt-1.5 text-[12px] text-amber-300/90">
-                          {order.paymentReviewReason}
-                        </p>
-                      )}
-                      {order.jevLabels?.map((jev, index) => {
-                        const labeler = jev.model?.startsWith("cloudflare:")
-                          ? "Clef"
-                          : "Jev";
-                        return (
-                          <p
-                            key={index}
-                            className="mt-1 text-[12px] text-sky-300"
-                            title={`${labeler} suggestion only${jev.model ? ` (${jev.model})` : ""}. It never approves or rejects an order.`}
-                          >
-                            {labeler} suggests:{" "}
-                            <span className="font-semibold">{jev.label}</span> (
-                            {(jev.confidence * 100).toFixed(0)}%)
-                            {jev.bankReference ? (
-                              <span className="font-mono">
-                                {" "}
-                                · {jev.bankReference}
-                              </span>
-                            ) : null}
-                          </p>
-                        );
-                      })}
-                      <p className="mt-2 font-mono text-[12px] text-[#888]">
-                        Bank:{" "}
-                        {order.bankReference ||
-                          order.claimedBankReference ||
-                          "Not supplied"}
-                      </p>
-                      <details className="mt-2 text-[12px] text-[#888]">
-                        <summary className="cursor-pointer hover:text-[#ccc]">
-                          Audit and email status
-                        </summary>
-                        <div className="mt-1.5 space-y-1 pl-2">
-                          {order.paymentAudits.map((audit, index) => (
-                            <p key={index}>
-                              {audit.action} ·{" "}
-                              {new Date(audit.createdAt).toLocaleString(
-                                "en-IN"
-                              )}
-                            </p>
-                          ))}
-                          {order.paymentEmails.map((email) => (
-                            <div
-                              key={email.kind}
-                              className="flex flex-wrap items-center gap-2"
-                            >
-                              <p
-                                className={
-                                  email.status === "FAILED"
-                                    ? "text-red-400"
-                                    : "text-emerald-400"
-                                }
-                              >
-                                {email.kind}: {email.status}
-                              </p>
-                              {email.status === "FAILED" && (
-                                <button
-                                  type="button"
-                                  className="text-[#e5e5e5] underline hover:text-white disabled:opacity-40"
-                                  disabled={Boolean(busy)}
-                                  onClick={() =>
-                                    void runAction(async () => {
-                                      const result = await post(
-                                        "/api/breeze-admin/payments",
-                                        {
-                                          action: "retryEmail",
-                                          token: order.token,
-                                          kind: email.kind,
-                                        }
-                                      );
-                                      setNotice({
-                                        variant: result.emailSent
-                                          ? "success"
-                                          : "warning",
-                                        title: result.emailSent
-                                          ? "Email sent"
-                                          : "Email retry failed",
-                                        message: result.emailSent
-                                          ? "Email sent."
-                                          : result.emailError ||
-                                            "Could not send email.",
-                                      });
-                                      await reload();
-                                    })
-                                  }
-                                >
-                                  Retry email
-                                </button>
-                              )}
-                            </div>
-                          ))}
-                        </div>
-                      </details>
-                    </td>
-                    <td className="border-b border-[#1a1a1a] px-3 py-3 text-[12px]">
-                      <Link
-                        className="text-[#d4d4d4] underline hover:text-white"
-                        href={
-                          previewOnly
-                            ? "/payments/preview"
-                            : `/checkout?token=${order.token}`
-                        }
-                      >
-                        View checkout
-                      </Link>
-                      {order.approved && !previewOnly && (
-                        <Link
-                          className="mt-2 block text-emerald-400 underline hover:text-emerald-300"
-                          href={`/reciept/${order.token}`}
-                        >
-                          Receipt
-                        </Link>
-                      )}
-                      {!order.approved && !order.rejected && !previewOnly && (
-                        <Link
-                          className="mt-2 block text-amber-300 underline hover:text-amber-200"
-                          href="/admin/breeze-admin"
-                        >
-                          Review proof / approve manually
-                        </Link>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-            {!visibleOrders.length && (
-              <p className="py-8 text-center text-[13px] text-[#555]">
-                No orders in this view.
-              </p>
-            )}
-          </div>
-        </section>
+          <form onSubmit={addAccount}>
+            <div className="space-y-4 p-5">
+              {accountFormError && (
+                <Alert variant="destructive">
+                  <AlertCircle />
+                  <AlertTitle>Could not save account</AlertTitle>
+                  <AlertDescription>{accountFormError}</AlertDescription>
+                </Alert>
+              )}
 
-        {/* Recent statement imports */}
-        {statements.length > 0 && (
-          <section className={sectionClass}>
-            <h2 className="text-[15px] font-semibold text-[#e5e5e5]">
-              Recent statement imports
-            </h2>
-            <ul className="mt-3 space-y-2 text-[13px] text-[#aaa]">
-              {statements.map((statement) => (
-                <li
-                  key={statement.id}
-                  className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-[#1e1e1e] bg-[#0f0f0f] px-3 py-2"
-                >
-                  <span>
-                    <strong className="text-[#e5e5e5]">
-                      {statement.filename}
-                    </strong>{" "}
-                    · {statement.account.label}
-                  </span>
-                  <span
-                    className={`rounded-full border px-2 py-0.5 text-[11px] font-medium ${
-                      statement.reviewed
-                        ? "border-emerald-500/25 bg-emerald-500/10 text-emerald-400"
-                        : "border-amber-500/25 bg-amber-500/10 text-amber-300"
+              <div className="grid gap-3.5 sm:grid-cols-2">
+                {[
+                  ["label", "Account label", "Festival collection A"],
+                  ["bankName", "Bank name", "Receiving bank"],
+                  ["accountLast4", "Last 4 digits", "1234"],
+                  ["upiId", "Receiving UPI ID", "recipient@bank"],
+                  ["payeeName", "UPI payee name", "Account holder name"],
+                ].map(([name, label, placeholder]) => (
+                  <label
+                    key={name}
+                    className={`space-y-1.5 text-[12px] text-[#aaa] ${
+                      name === "payeeName" ? "sm:col-span-2" : ""
                     }`}
                   >
-                    {statement.reviewed ? "Imported" : "Draft preview"}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          </section>
-        )}
-      </fieldset>
+                    <span className="block font-medium text-[#ccc]">
+                      {label}
+                    </span>
+                    <input
+                      className={fieldClass}
+                      name={name}
+                      placeholder={placeholder}
+                      required
+                      maxLength={name === "accountLast4" ? 4 : 150}
+                      pattern={name === "accountLast4" ? "[0-9]{4}" : undefined}
+                    />
+                  </label>
+                ))}
+              </div>
+            </div>
 
-      {/* Confirm note-matching dialog (replaces browser window.confirm) */}
+            <DialogFooter
+              className="gap-2 px-5 py-3.5"
+              style={{
+                background: "rgba(15, 15, 15, 0.7)",
+                borderTop: "1px solid #1e1e1e",
+              }}
+            >
+              <button
+                type="button"
+                className={secondaryButtonClass}
+                disabled={busy === "account"}
+                onClick={closeAddAccountDialog}
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                className={primaryButtonClass}
+                disabled={Boolean(busy)}
+              >
+                {busy === "account" ? "Saving…" : "Save account"}
+              </button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      {/* Confirm note-matching dialog */}
       <AlertDialog
         open={Boolean(verifyNotesTarget)}
         onOpenChange={(open) => {
-          if (!open) setVerifyNotesTarget(null);
+          if (!open && verifyNotesTarget) closeVerifyNotesDialog();
         }}
       >
         <AlertDialogContent
-          className="max-w-[440px] gap-0 p-0"
+          className="admin-squircle-panel max-w-[440px] gap-0 p-0"
           style={{
             background: "#141414",
             border: "1px solid #1e1e1e",
@@ -1631,11 +2088,13 @@ export default function PaymentsDashboard({
               className="mt-1 text-[12px] leading-relaxed"
               style={{ color: "#888" }}
             >
-              Have you checked a real payment from each supported UPI app and found its COMPLETE Breeze order reference in{" "}
+              Have you checked a real payment from each supported UPI app and
+              found its COMPLETE Breeze order reference in{" "}
               <strong style={{ color: "#e5e5e5" }}>
                 {verifyNotesTarget?.label}
               </strong>
-              &apos;s bank statement? Enabling this allows automatic order-note matching.
+              &apos;s bank statement? Enabling this allows automatic order-note
+              matching.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter
@@ -1643,21 +2102,22 @@ export default function PaymentsDashboard({
             style={{ borderTop: "1px solid #1e1e1e" }}
           >
             <AlertDialogCancel
-              className="h-8 cursor-pointer rounded-md text-[13px] font-medium"
+              className="admin-squircle-sm h-8 cursor-pointer text-[13px] font-medium"
               style={{
                 background: "transparent",
                 border: "1px solid #262626",
                 color: "#888",
               }}
+              onClick={closeVerifyNotesDialog}
             >
               Cancel
             </AlertDialogCancel>
             <AlertDialogAction
-              className="h-8 cursor-pointer rounded-md text-[13px] font-medium"
+              className="admin-squircle-sm h-8 cursor-pointer text-[13px] font-medium"
               style={{ background: "#e5e5e5", color: "#0a0a0a" }}
               onClick={() => {
                 const target = verifyNotesTarget;
-                setVerifyNotesTarget(null);
+                closeVerifyNotesDialog();
                 if (target) void accountAction(target, "verifyNotes");
               }}
             >

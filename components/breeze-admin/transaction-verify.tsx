@@ -233,7 +233,7 @@ export default function TransactionVerify({
         {transaction.proof && imageUrl ? (
           <div className="flex-shrink-0">
             <div
-              className="relative w-[220px] h-[220px] rounded-lg overflow-hidden cursor-pointer transition-all duration-150"
+              className="admin-squircle-card relative w-[220px] h-[220px] overflow-hidden cursor-pointer transition-all duration-150"
               style={{ border: '1px solid #262626' }}
               onClick={handleImageClick}
               onMouseEnter={(e) => { e.currentTarget.style.borderColor = '#444'; }}
@@ -244,7 +244,7 @@ export default function TransactionVerify({
             <p className="text-[11px] text-center mt-2" style={{ color: '#555' }}>Click to open full size</p>
           </div>
         ) : (
-          <div className="flex items-center justify-center w-[220px] h-[220px] rounded-lg" style={{ background: '#111', border: '1px solid #1e1e1e' }}>
+          <div className="admin-squircle-card flex items-center justify-center w-[220px] h-[220px]" style={{ background: '#111', border: '1px solid #1e1e1e' }}>
             <p className="px-3 text-center text-[12px]" style={{ color: '#a3a3a3' }}>{imageError || "No receipt submitted. Check the order reference and bank statement."}</p>
           </div>
         )}
@@ -252,7 +252,7 @@ export default function TransactionVerify({
         {/* Details Section */}
         <div className="flex-grow min-w-0 space-y-4">
           {/* Info card */}
-          <div className="rounded-lg p-4 space-y-3" style={{ background: '#111', border: '1px solid #1e1e1e' }}>
+          <div className="admin-squircle-card p-4 space-y-3" style={{ background: '#111', border: '1px solid #1e1e1e' }}>
             <h3 className="text-[13px] font-semibold" style={{ color: '#e5e5e5' }}>Order Details</h3>
             {transaction.paymentReference && (
               <div className="space-y-1 border-b border-neutral-800 pb-3 text-xs text-neutral-300">

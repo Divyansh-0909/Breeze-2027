@@ -91,7 +91,7 @@ export default function DownloadPage() {
         {DOWNLOAD_OPTIONS.map((opt) => (
           <div
             key={opt.type}
-            className="flex items-center justify-between gap-4 px-4 py-3.5 rounded-lg transition-colors duration-75 group"
+            className="admin-squircle-card flex items-center justify-between gap-4 px-4 py-3.5 transition-colors duration-75 group"
             style={{ border: '1px solid #1e1e1e' }}
             onMouseEnter={(e) => { e.currentTarget.style.borderColor = '#2a2a2a'; e.currentTarget.style.background = '#111'; }}
             onMouseLeave={(e) => { e.currentTarget.style.borderColor = '#1e1e1e'; e.currentTarget.style.background = 'transparent'; }}
