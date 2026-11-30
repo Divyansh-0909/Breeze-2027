@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import QRCode from "qrcode";
 import Link from "next/link";
 import Image from "next/image";
+import { detectUpiPlatform, upiAppPaymentLinks, type UpiPlatform } from "@/lib/payments/upi-links";
 
 export type CheckoutProps = {
   token: string; amount: string; reference: string | null; prepared: boolean;
@@ -32,7 +33,13 @@ export function CheckoutForm(props: CheckoutProps) {
   const [bankReference, setBankReference] = useState("");
   const [proof, setProof] = useState<File | null>(null);
   const [readingProof, setReadingProof] = useState(false);
-  useEffect(() => { setReady(true); }, []);
+  const [upiPlatform, setUpiPlatform] = useState<UpiPlatform>("other");
+  const [fallbackUrl, setFallbackUrl] = useState<string | undefined>(undefined);
+  useEffect(() => {
+    setReady(true);
+    setUpiPlatform(detectUpiPlatform(navigator.userAgent, navigator.maxTouchPoints));
+    setFallbackUrl(`${window.location.origin}${window.location.pathname}${window.location.search}#qr-fallback`);
+  }, []);
 
   useEffect(() => {
     if (!prepared || !paymentUrl) return;
@@ -109,6 +116,7 @@ export function CheckoutForm(props: CheckoutProps) {
     finally { setBusy(false); }
   }
 
+  const appLinks = !props.preview && paymentUrl ? upiAppPaymentLinks(paymentUrl, upiPlatform, fallbackUrl) : [];
   const approved = status === "APPROVED" || status === "APPROVED_REVIEW_REQUIRED", rejected = status === "REJECTED";
   return (
     <section className="mx-auto max-w-2xl px-5 py-12 text-white">
@@ -149,11 +157,29 @@ export function CheckoutForm(props: CheckoutProps) {
             </div>
             {approved ? <div><p className="mb-5">{status === "APPROVED_REVIEW_REQUIRED" ? "The team is checking a bank update. Please do not pay again; contact the team if you need help." : "Your registration is confirmed. Keep your receipt for entry."}</p>{!props.preview && <Link className={buttonClass + " inline-block"} href={`/reciept/${props.token}`}>View receipt</Link>}</div> : rejected ? <p>Please contact the Breeze team before making another payment.</p> : paymentUrl ? (
               <>
+              <div id="qr-fallback">
                 <p className="text-center text-sm text-white/70">Pay to <strong className="text-white">{props.payeeName || "Sample recipient"}</strong></p>
                 <p className="mb-4 break-all text-center text-sm">{props.upiId || "demo@invalid"}</p>
                 {qr && <Image src={qr} alt={props.preview ? "Non-payment preview QR" : "UPI QR for this order"} width={300} height={300} unoptimized className="mx-auto rounded-xl bg-white" />}
                 <p className="mt-4 text-center text-sm text-white/70">Check the recipient and amount in your UPI app. Keep the note <strong className="text-white">BREEZE {reference}</strong>.</p>
-                {!props.preview && <a href={paymentUrl} className="mt-5 block rounded-xl border border-[#ffbc00] px-5 py-3 text-center text-[#ffbc00]">Open UPI app on this phone</a>}
+              </div>
+              {!props.preview && appLinks.length > 0 && (
+                <div className="mt-5 rounded-xl border border-white/15 bg-black/20 p-4" aria-label="Choose UPI app">
+                  <p className="mb-3 text-sm font-medium text-[#ffbc00]">Choose UPI app</p>
+                  <div className="grid grid-cols-2 gap-3">
+                    {appLinks.map(app => (
+                      <a
+                        key={app.id}
+                        href={app.href}
+                        className="rounded-xl border border-[#ffbc00]/70 px-4 py-3 text-center text-sm font-medium text-[#ffbc00] transition hover:bg-[#ffbc00]/10"
+                      >
+                        {app.label}
+                      </a>
+                    ))}
+                  </div>
+                  <p className="mt-3 text-xs text-white/60">Use the QR above for other UPI apps, or as a fallback if a button cannot open its app.</p>
+                </div>
+              )}
                 <form onSubmit={reportPayment} className="mt-7 space-y-4">
                   <details className="rounded-xl border border-white/15 p-4" open={!props.noteVerified}>
                     <summary className="cursor-pointer font-medium">Add a bank reference or receipt</summary>
