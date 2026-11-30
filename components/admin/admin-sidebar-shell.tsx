@@ -98,26 +98,12 @@ function AdminSidebarInner({
       <Sidebar variant="inset" collapsible="offcanvas" className="border-r-0">
         <SidebarHeader className="h-[52px] justify-center border-b border-[#1e1e1e] px-3 py-0">
           <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2.5 min-w-0">
-              <div
-                className="flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded"
-                style={{ background: "#1a1a1a", border: "1px solid #2a2a2a" }}
-              >
-                <svg
-                  width="12"
-                  height="12"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="#e5e5e5"
-                  strokeWidth="2.5"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                >
-                  <path d="M12 2L2 7l10 5 10-5-10-5z" />
-                  <path d="M2 17l10 5 10-5" />
-                  <path d="M2 12l10 5 10-5" />
-                </svg>
-              </div>
+            <div className="flex min-w-0 items-center gap-2">
+              <SidebarTrigger
+                aria-label="Collapse sidebar"
+                title="Close menu"
+                className="admin-squircle-sm -ml-1 text-[#888] hover:bg-[#1a1a1a] hover:text-[#e5e5e5] md:hidden"
+              />
               <span className="truncate text-[13px] font-semibold tracking-[-0.01em] text-[#e5e5e5]">
                 {brandTitle}
               </span>
@@ -160,7 +146,7 @@ function AdminSidebarInner({
                           asChild
                           isActive={active}
                           tooltip={item.label}
-                          className="h-auto rounded-md px-2.5 py-[7px] text-[13px] font-medium text-[#777] transition-colors duration-100 hover:bg-[#161616] hover:text-[#aaa] data-[active=true]:bg-[#1a1a1a] data-[active=true]:text-[#e5e5e5]"
+                          className="admin-squircle-sm h-auto px-2.5 py-[7px] text-[13px] font-medium text-[#777] transition-colors duration-100 hover:bg-[#161616] hover:text-[#aaa] data-[active=true]:bg-[#1a1a1a] data-[active=true]:text-[#e5e5e5]"
                         >
                           <Link
                             href={item.href}
@@ -219,7 +205,7 @@ function AdminSidebarInner({
             <SidebarMenuItem>
               <SidebarMenuButton
                 onClick={onLogout}
-                className="h-auto rounded-md px-2.5 py-[7px] text-[12px] font-medium text-[#777] transition-colors duration-100 hover:bg-[#181414] hover:text-[#f87171]"
+                className="admin-squircle-sm h-auto px-2.5 py-[7px] text-[12px] font-medium text-[#777] transition-colors duration-100 hover:bg-[#181414] hover:text-[#f87171]"
               >
                 <LogOut className="h-[14px] w-[14px] shrink-0" strokeWidth={1.8} />
                 <span>Sign out</span>
@@ -234,7 +220,7 @@ function AdminSidebarInner({
       <SidebarInset className="min-w-0 bg-[#0a0a0a] md:border md:border-[#1e1e1e]">
         <header className="sticky top-0 z-20 flex h-12 shrink-0 items-center gap-2 border-b border-[#1e1e1e] bg-[#0a0a0a] transition-[width,height] ease-linear md:rounded-t-xl">
           <div className="flex w-full items-center gap-1 px-4 lg:gap-2 lg:px-6">
-            <SidebarTrigger className="-ml-1 text-[#888] hover:bg-[#1a1a1a] hover:text-[#e5e5e5]" />
+            <SidebarTrigger className="admin-squircle-sm -ml-1 text-[#888] hover:bg-[#1a1a1a] hover:text-[#e5e5e5]" />
             <Separator orientation="vertical" className="mx-2 h-4 bg-[#262626]" />
             <span className="truncate text-sm font-medium text-[#e5e5e5]">
               {activeLabel}

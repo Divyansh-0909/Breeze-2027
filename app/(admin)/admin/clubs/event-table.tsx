@@ -4,8 +4,7 @@ import { toggleEventRegistration } from "./actions";
 import { useTransition, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Switch } from "@/components/ui/switch";
-import { AlertCircle, CheckCircle2, X } from "lucide-react";
-import { Alert, AlertAction, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { FloatingAlertStack, FloatingStatusAlert } from "@/components/breeze-admin/AdminStatusStates";
 import { EditEventDialog } from "./edit-event-dialog";
 
 export default function EventTable({
@@ -41,16 +40,15 @@ export default function EventTable({
   return (
     <>
       {statusAlert && (
-        <Alert variant={statusAlert.variant} className="mb-4">
-          {statusAlert.variant === "success" ? <CheckCircle2 /> : <AlertCircle />}
-          <AlertTitle>{statusAlert.title}</AlertTitle>
-          <AlertDescription>{statusAlert.message}</AlertDescription>
-          <AlertAction>
-            <button type="button" aria-label="Dismiss update" onClick={() => setStatusAlert(null)} className="rounded p-1 opacity-75 hover:opacity-100">
-              <X className="h-3.5 w-3.5" />
-            </button>
-          </AlertAction>
-        </Alert>
+        <FloatingAlertStack>
+          <FloatingStatusAlert
+            variant={statusAlert.variant}
+            title={statusAlert.title}
+            message={statusAlert.message}
+            dismissLabel="Dismiss update"
+            onDismiss={() => setStatusAlert(null)}
+          />
+        </FloatingAlertStack>
       )}
       <div className="admin-squircle-panel overflow-hidden" style={{ border: '1px solid #1e1e1e' }}>
         {/* Table header */}

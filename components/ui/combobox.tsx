@@ -212,7 +212,7 @@ function ComboboxInput({
             setSearch("")
             searchInputRef.current?.focus()
           }}
-          className="rounded p-0.5 text-[#666] hover:bg-[#1f1f1f] hover:text-[#ccc]"
+          className="admin-squircle-xs p-0.5 text-[#666] hover:bg-[#1f1f1f] hover:text-[#ccc]"
         >
           <X className="h-3 w-3" />
         </button>

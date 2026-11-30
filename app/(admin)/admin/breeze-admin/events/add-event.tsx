@@ -2,10 +2,17 @@
 import {
   Dialog,
   DialogContent,
-  DialogHeader,
   DialogTitle,
-  DialogTrigger,
 } from "@/components/ui/dialog";
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetFooter,
+  SheetHeader,
+  SheetTitle,
+  SheetTrigger,
+} from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -131,10 +138,10 @@ export default function AddEvent({ clubs }: { clubs: Club[] }) {
 
   return (
     <>
-      <Dialog open={open} onOpenChange={(v) => { setOpen(v); if (!v) resetForm(); }}>
-        <DialogTrigger asChild>
+      <Sheet open={open} onOpenChange={(v) => { setOpen(v); if (!v) resetForm(); }}>
+        <SheetTrigger asChild>
           <button
-            className="flex items-center gap-1.5 px-3 py-[6px] rounded-md text-[13px] font-medium transition-colors duration-100 cursor-pointer"
+            className="admin-squircle-sm flex items-center gap-1.5 px-3 py-[6px] text-[13px] font-medium transition-colors duration-100 cursor-pointer"
             style={{ background: '#e5e5e5', color: '#0a0a0a' }}
             onMouseEnter={(e) => { e.currentTarget.style.background = '#d4d4d4'; }}
             onMouseLeave={(e) => { e.currentTarget.style.background = '#e5e5e5'; }}
@@ -142,24 +149,32 @@ export default function AddEvent({ clubs }: { clubs: Club[] }) {
             <Plus size={14} strokeWidth={2} />
             Create Event
           </button>
-        </DialogTrigger>
-        <DialogContent className="sm:max-w-[520px] max-h-[90vh] overflow-y-auto p-0 gap-0" style={{ background: '#141414', border: '1px solid #1e1e1e', color: '#e5e5e5' }}>
-          <DialogHeader className="px-5 py-4" style={{ borderBottom: '1px solid #1e1e1e' }}>
-            <DialogTitle className="text-[15px] font-semibold tracking-[-0.01em]" style={{ color: '#e5e5e5' }}>Create Event</DialogTitle>
-            <p className="text-[12px] mt-1" style={{ color: '#666' }}>Create an event for any club (Admin)</p>
-          </DialogHeader>
+        </SheetTrigger>
+        <SheetContent
+          side="right"
+          className="admin-squircle-sheet-right flex w-full flex-col gap-0 border-l border-[#1e1e1e] bg-[#141414] p-0 text-[#e5e5e5] sm:max-w-[540px]"
+        >
+          <SheetHeader
+            className="px-5 py-4 pr-12"
+            style={{ borderBottom: '1px solid #1e1e1e' }}
+          >
+            <SheetTitle className="text-[15px] font-semibold tracking-[-0.01em]" style={{ color: '#e5e5e5' }}>
+              Create Event
+            </SheetTitle>
+            <SheetDescription className="text-[12px]" style={{ color: '#666' }}>
+              Create an event for any club (Admin)
+            </SheetDescription>
+          </SheetHeader>
 
-          {error && (
-            <div className="mx-5 mt-4">
-              <Alert variant="destructive">
-                <AlertCircle />
-                <AlertTitle>Could not create event</AlertTitle>
-                <AlertDescription>{error}</AlertDescription>
-              </Alert>
-            </div>
-          )}
-
-          <form action={handleSubmit} className="p-5 space-y-4">
+          <form action={handleSubmit} className="flex min-h-0 flex-1 flex-col">
+            <div className="flex-1 space-y-4 overflow-y-auto overflow-x-hidden p-5">
+              {error && (
+                <Alert variant="destructive">
+                  <AlertCircle />
+                  <AlertTitle>Could not create event</AlertTitle>
+                  <AlertDescription>{error}</AlertDescription>
+                </Alert>
+              )}
             <div className="space-y-1.5">
               <label className="text-[12px] font-medium" style={{ color: '#aaa' }}>Organizing Club <span style={{ color: '#f87171' }}>*</span></label>
               <Select value={selectedClub} onValueChange={setSelectedClub} disabled={isSubmitting}>
@@ -185,7 +200,7 @@ export default function AddEvent({ clubs }: { clubs: Club[] }) {
                 disabled={isSubmitting}
                 value={eventName}
                 onChange={(e) => setEventName(e.target.value)}
-                className="h-8 text-[13px] rounded-md"
+                className="admin-squircle-sm h-8 text-[13px]"
                 style={inputStyle}
               />
             </div>
@@ -199,7 +214,7 @@ export default function AddEvent({ clubs }: { clubs: Club[] }) {
                 disabled={isSubmitting}
                 value={eventDescription}
                 onChange={(e) => setEventDescription(e.target.value)}
-                className="min-h-[80px] text-[13px] rounded-md resize-none"
+                className="admin-squircle-sm min-h-[80px] text-[13px] resize-none"
                 style={inputStyle}
               />
             </div>
@@ -229,7 +244,7 @@ export default function AddEvent({ clubs }: { clubs: Club[] }) {
                   disabled={isSubmitting}
                   value={eventPrice}
                   onChange={(e) => setEventPrice(e.target.value)}
-                  className="h-8 text-[13px] rounded-md"
+                  className="admin-squircle-sm h-8 text-[13px]"
                   style={inputStyle}
                 />
               </div>
@@ -242,7 +257,7 @@ export default function AddEvent({ clubs }: { clubs: Club[] }) {
                   disabled={isSubmitting}
                   value={eventVenue}
                   onChange={(e) => setEventVenue(e.target.value)}
-                  className="h-8 text-[13px] rounded-md"
+                  className="admin-squircle-sm h-8 text-[13px]"
                   style={inputStyle}
                 />
               </div>
@@ -257,14 +272,14 @@ export default function AddEvent({ clubs }: { clubs: Club[] }) {
                 disabled={isSubmitting}
                 value={eventDate}
                 onChange={(e) => setEventDate(e.target.value)}
-                className="h-8 text-[13px] rounded-md"
+                className="admin-squircle-sm h-8 text-[13px]"
                 style={inputStyle}
               />
             </div>
 
-            <div className="rounded-md p-3" style={{ background: '#0f0f0f', border: '1px solid #1e1e1e' }}>
+            <div className="admin-squircle-card p-3" style={{ background: '#0f0f0f', border: '1px solid #1e1e1e' }}>
               <label className="flex items-center gap-2 cursor-pointer">
-                <input type="checkbox" checked={isMultiDay} onChange={(e) => setIsMultiDay(e.target.checked)} disabled={isSubmitting} className="w-3.5 h-3.5 rounded" style={{ accentColor: '#e5e5e5' }} />
+                <input type="checkbox" checked={isMultiDay} onChange={(e) => setIsMultiDay(e.target.checked)} disabled={isSubmitting} className="admin-squircle-xs w-3.5 h-3.5" style={{ accentColor: '#e5e5e5' }} />
                 <span className="text-[12px] font-medium" style={{ color: '#aaa' }}>Multi-day event</span>
               </label>
               {isMultiDay && (
@@ -277,16 +292,16 @@ export default function AddEvent({ clubs }: { clubs: Club[] }) {
                     disabled={isSubmitting}
                     value={eventEndDate}
                     onChange={(e) => setEventEndDate(e.target.value)}
-                    className="h-8 text-[13px] rounded-md"
+                    className="admin-squircle-sm h-8 text-[13px]"
                     style={inputStyle}
                   />
                 </div>
               )}
             </div>
 
-            <div className="rounded-md p-3" style={{ background: '#0f0f0f', border: '1px solid #1e1e1e' }}>
+            <div className="admin-squircle-card p-3" style={{ background: '#0f0f0f', border: '1px solid #1e1e1e' }}>
               <label className="flex items-center gap-2 cursor-pointer">
-                <input type="checkbox" checked={hasPairPricing} onChange={(e) => setHasPairPricing(e.target.checked)} disabled={isSubmitting} className="w-3.5 h-3.5 rounded" style={{ accentColor: '#e5e5e5' }} />
+                <input type="checkbox" checked={hasPairPricing} onChange={(e) => setHasPairPricing(e.target.checked)} disabled={isSubmitting} className="admin-squircle-xs w-3.5 h-3.5" style={{ accentColor: '#e5e5e5' }} />
                 <span className="text-[12px] font-medium" style={{ color: '#aaa' }}>Pair ticket pricing</span>
               </label>
               {hasPairPricing && (
@@ -301,7 +316,7 @@ export default function AddEvent({ clubs }: { clubs: Club[] }) {
                     disabled={isSubmitting}
                     value={eventPairPrice}
                     onChange={(e) => setEventPairPrice(e.target.value)}
-                    className="h-8 text-[13px] rounded-md"
+                    className="admin-squircle-sm h-8 text-[13px]"
                     style={inputStyle}
                   />
                 </div>
@@ -313,7 +328,7 @@ export default function AddEvent({ clubs }: { clubs: Club[] }) {
               <Input
                 type="file" name="event_poster" accept="image/*" required
                 disabled={isSubmitting}
-                className="h-auto py-1.5 text-[12px] rounded-md file:mr-3 file:py-1 file:px-3 file:rounded file:border-0 file:text-[12px] file:font-medium file:cursor-pointer"
+                className="admin-squircle-sm admin-squircle-file h-auto py-1.5 text-[12px] file:mr-3 file:py-1 file:px-3 file:border-0 file:text-[12px] file:font-medium file:cursor-pointer"
                 style={{ ...inputStyle, color: '#888' }}
                 onChange={(e) => {
                   const file = e.target.files?.[0];
@@ -338,7 +353,7 @@ export default function AddEvent({ clubs }: { clubs: Club[] }) {
                 <button
                   type="button"
                   onClick={() => setShowPosterPreview(true)}
-                  className="flex items-center gap-1.5 mt-1 px-2.5 py-1 rounded text-[11px] font-medium transition-colors cursor-pointer"
+                  className="admin-squircle-xs flex items-center gap-1.5 mt-1 px-2.5 py-1 text-[11px] font-medium transition-colors cursor-pointer"
                   style={{ background: 'rgba(129,140,248,0.1)', color: '#818cf8', border: '1px solid rgba(129,140,248,0.2)' }}
                 >
                   <Eye size={12} />
@@ -346,13 +361,20 @@ export default function AddEvent({ clubs }: { clubs: Club[] }) {
                 </button>
               )}
             </div>
+            </div>
 
-            <div className="flex gap-2 pt-2" style={{ borderTop: '1px solid #1e1e1e' }}>
+            <SheetFooter
+              className="flex-row gap-2 px-5 py-3.5"
+              style={{
+                background: 'rgba(15, 15, 15, 0.7)',
+                borderTop: '1px solid #1e1e1e',
+              }}
+            >
               <Button
                 type="button"
                 onClick={() => setOpen(false)}
                 disabled={isSubmitting}
-                className="flex-1 h-8 text-[13px] font-medium rounded-md cursor-pointer"
+                className="admin-squircle-sm flex-1 h-8 text-[13px] font-medium cursor-pointer"
                 style={{ background: 'transparent', border: '1px solid #262626', color: '#888' }}
               >
                 Cancel
@@ -360,7 +382,7 @@ export default function AddEvent({ clubs }: { clubs: Club[] }) {
               <Button
                 type="submit"
                 disabled={isSubmitting || !isFormValid}
-                className="flex-1 h-8 text-[13px] font-medium rounded-md transition-all duration-150"
+                className="admin-squircle-sm flex-1 h-8 text-[13px] font-medium transition-all duration-150"
                 style={{
                   background: isFormValid && !isSubmitting ? '#e5e5e5' : '#555',
                   color: isFormValid && !isSubmitting ? '#0a0a0a' : '#888',
@@ -377,10 +399,10 @@ export default function AddEvent({ clubs }: { clubs: Club[] }) {
                   "Create Event"
                 )}
               </Button>
-            </div>
+            </SheetFooter>
           </form>
-        </DialogContent>
-      </Dialog>
+        </SheetContent>
+      </Sheet>
 
       {/* Poster Preview Modal */}
       {showPosterPreview && posterPreviewUrl && (
@@ -390,7 +412,7 @@ export default function AddEvent({ clubs }: { clubs: Club[] }) {
               <DialogTitle className="text-[13px] font-medium" style={{ color: '#e5e5e5' }}>Poster Preview</DialogTitle>
               <button
                 onClick={() => setShowPosterPreview(false)}
-                className="p-1 rounded transition-colors cursor-pointer"
+                className="admin-squircle-xs p-1 transition-colors cursor-pointer"
                 style={{ color: '#888' }}
               >
                 <X size={16} />

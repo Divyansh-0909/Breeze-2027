@@ -106,7 +106,7 @@ export default function LoginPage() {
                       <Input
                         placeholder="Enter your email"
                         {...field}
-                        className="h-9 text-[13px] rounded-lg transition-colors duration-150"
+                        className="admin-squircle-sm h-9 text-[13px] transition-colors duration-150"
                         style={{
                           background: '#0a0a0a',
                           border: '1px solid #262626',
@@ -130,7 +130,7 @@ export default function LoginPage() {
                       <Input
                         type="password"
                         {...field}
-                        className="h-9 text-[13px] rounded-lg transition-colors duration-150"
+                        className="admin-squircle-sm h-9 text-[13px] transition-colors duration-150"
                         style={{
                           background: '#0a0a0a',
                           border: '1px solid #262626',
@@ -145,7 +145,7 @@ export default function LoginPage() {
               <Button
                 type="submit"
                 disabled={isLoading}
-                className="w-full h-9 text-[13px] font-medium rounded-lg transition-all duration-150"
+                className="admin-squircle-sm w-full h-9 text-[13px] font-medium transition-all duration-150"
                 style={{
                   background: '#e5e5e5',
                   color: '#0a0a0a',

@@ -459,6 +459,11 @@ body {
   border-radius: 8px;
 }
 
+.admin-squircle-xs,
+.admin-squircle-file::file-selector-button {
+  border-radius: 6px;
+}
+
 .admin-squircle-sheet-right {
   border-top-left-radius: 14px;
   border-bottom-left-radius: 14px;
@@ -482,6 +487,12 @@ body {
 
   .admin-squircle-sm {
     border-radius: 12px;
+    corner-shape: squircle;
+  }
+
+  .admin-squircle-xs,
+  .admin-squircle-file::file-selector-button {
+    border-radius: 9px;
     corner-shape: squircle;
   }
 

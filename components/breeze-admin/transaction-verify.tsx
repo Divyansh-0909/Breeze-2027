@@ -5,8 +5,9 @@ import { createClient } from "@/utils/supabase/client";
 import Image from "next/image";
 import { useEffect, useState } from "react";
 import { Button } from "../ui/button";
-import { Check, X, Mail, AlertCircle, AlertTriangle, CheckCircle2 } from "lucide-react";
+import { Check, X, Mail, AlertCircle, AlertTriangle } from "lucide-react";
 import { accommodation_option } from "@prisma/client";
+import { FloatingAlertStack, FloatingStatusAlert } from "@/components/breeze-admin/AdminStatusStates";
 import {
   Dialog,
   DialogClose,
@@ -211,22 +212,15 @@ export default function TransactionVerify({
   return (
     <div className="space-y-4">
       {statusAlert && (
-        <Alert variant={statusAlert.variant}>
-          {statusAlert.variant === "success" ? (
-            <CheckCircle2 />
-          ) : statusAlert.variant === "warning" ? (
-            <AlertTriangle />
-          ) : (
-            <AlertCircle />
-          )}
-          <AlertTitle>{statusAlert.title}</AlertTitle>
-          <AlertDescription>{statusAlert.message}</AlertDescription>
-          <AlertAction>
-            <button type="button" aria-label="Dismiss update" onClick={() => setStatusAlert(null)} className="rounded p-1 opacity-75 hover:opacity-100">
-              <X className="h-3.5 w-3.5" />
-            </button>
-          </AlertAction>
-        </Alert>
+        <FloatingAlertStack>
+          <FloatingStatusAlert
+            variant={statusAlert.variant}
+            title={statusAlert.title}
+            message={statusAlert.message}
+            dismissLabel="Dismiss update"
+            onDismiss={() => setStatusAlert(null)}
+          />
+        </FloatingAlertStack>
       )}
       <div className="flex flex-col md:flex-row gap-6">
         {/* Image Section */}
@@ -375,7 +369,7 @@ export default function TransactionVerify({
               <button
                 disabled={isAccepting}
                 onClick={handleAccept}
-                className="flex items-center gap-1.5 px-4 py-[7px] rounded-md text-[13px] font-medium transition-colors duration-100 cursor-pointer"
+                className="admin-squircle-sm flex items-center gap-1.5 px-4 py-[7px] text-[13px] font-medium transition-colors duration-100 cursor-pointer"
                 style={{ background: 'rgba(52,211,153,0.1)', color: '#34d399', border: '1px solid rgba(52,211,153,0.2)' }}
               >
                 <Check size={14} />
@@ -390,7 +384,7 @@ export default function TransactionVerify({
               <button
                 disabled={isAccepting || isDenying}
                 onClick={handleAccept}
-                className="flex items-center gap-1.5 px-4 py-[7px] rounded-md text-[13px] font-medium transition-colors duration-100 cursor-pointer"
+                className="admin-squircle-sm flex items-center gap-1.5 px-4 py-[7px] text-[13px] font-medium transition-colors duration-100 cursor-pointer"
                 style={{ background: 'rgba(52,211,153,0.1)', color: '#34d399', border: '1px solid rgba(52,211,153,0.2)' }}
               >
                 <Check size={14} />
@@ -401,7 +395,7 @@ export default function TransactionVerify({
                 <DialogTrigger asChild>
                   <button
                     disabled={isAccepting || isDenying}
-                    className="flex items-center gap-1.5 px-4 py-[7px] rounded-md text-[13px] font-medium transition-colors duration-100 cursor-pointer"
+                    className="admin-squircle-sm flex items-center gap-1.5 px-4 py-[7px] text-[13px] font-medium transition-colors duration-100 cursor-pointer"
                     style={{ background: 'rgba(248,113,113,0.1)', color: '#f87171', border: '1px solid rgba(248,113,113,0.2)' }}
                   >
                     <X size={14} />
@@ -425,7 +419,7 @@ export default function TransactionVerify({
                         placeholder="e.g., Payment proof is unclear, incorrect amount..."
                         value={rejectionReason}
                         onChange={(e) => setRejectionReason(e.target.value)}
-                        className="min-h-[80px] text-[13px] rounded-md resize-none"
+                        className="admin-squircle-sm min-h-[80px] text-[13px] resize-none"
                         style={{ background: '#0a0a0a', border: '1px solid #262626', color: '#e5e5e5' }}
                       />
                     </div>
@@ -439,12 +433,12 @@ export default function TransactionVerify({
                   </div>
                   <DialogFooter className="px-5 py-3 gap-2" style={{ borderTop: '1px solid #1e1e1e' }}>
                     <DialogClose asChild>
-                      <Button disabled={isDenying} className="h-8 text-[13px] font-medium rounded-md cursor-pointer" style={{ background: 'transparent', border: '1px solid #262626', color: '#888' }}>Cancel</Button>
+                      <Button disabled={isDenying} className="admin-squircle-sm h-8 text-[13px] font-medium cursor-pointer" style={{ background: 'transparent', border: '1px solid #262626', color: '#888' }}>Cancel</Button>
                     </DialogClose>
                     <Button
                       onClick={handleDeny}
                       disabled={isDenying || !rejectionReason.trim()}
-                      className="h-8 text-[13px] font-medium rounded-md cursor-pointer"
+                      className="admin-squircle-sm h-8 text-[13px] font-medium cursor-pointer"
                       style={{ background: 'rgba(239,68,68,0.9)', color: '#fff', opacity: (isDenying || !rejectionReason.trim()) ? 0.5 : 1 }}
                     >
                       {isDenying ? "Rejecting…" : "Confirm Rejection"}

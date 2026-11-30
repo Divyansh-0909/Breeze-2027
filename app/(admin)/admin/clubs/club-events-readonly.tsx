@@ -82,7 +82,7 @@ export default function ClubEventsReadOnly({
         <div className="admin-squircle-sm flex items-center gap-1 mb-4 p-0.5 w-fit" style={{ background: '#141414', border: '1px solid #1e1e1e' }}>
           <button
             onClick={() => setActiveTab("events")}
-            className="flex items-center gap-2 px-4 py-1.5 rounded-md text-[13px] font-medium transition-all duration-100 cursor-pointer"
+            className="admin-squircle-sm flex items-center gap-2 px-4 py-1.5 text-[13px] font-medium transition-all duration-100 cursor-pointer"
             style={{
               background: activeTab === "events" ? '#1e1e1e' : 'transparent',
               color: activeTab === "events" ? '#e5e5e5' : '#666',
@@ -98,7 +98,7 @@ export default function ClubEventsReadOnly({
           </button>
           <button
             onClick={() => setActiveTab("transactions")}
-            className="flex items-center gap-2 px-4 py-1.5 rounded-md text-[13px] font-medium transition-all duration-100 cursor-pointer"
+            className="admin-squircle-sm flex items-center gap-2 px-4 py-1.5 text-[13px] font-medium transition-all duration-100 cursor-pointer"
             style={{
               background: activeTab === "transactions" ? '#1e1e1e' : 'transparent',
               color: activeTab === "transactions" ? '#e5e5e5' : '#666',
@@ -192,7 +192,7 @@ export default function ClubEventsReadOnly({
                     {event.image_url ? (
                       <button
                         onClick={() => { setPosterPreviewUrl(event.image_url); setShowPosterPreview(true); }}
-                        className="flex items-center gap-1 px-2 py-1 rounded text-[11px] font-medium transition-colors cursor-pointer"
+                        className="admin-squircle-xs flex items-center gap-1 px-2 py-1 text-[11px] font-medium transition-colors cursor-pointer"
                         style={{ background: 'rgba(129,140,248,0.1)', color: '#818cf8', border: '1px solid rgba(129,140,248,0.2)' }}
                       >
                         <Eye size={11} />
@@ -275,7 +275,7 @@ export default function ClubEventsReadOnly({
               <DialogTitle className="text-[13px] font-medium" style={{ color: '#e5e5e5' }}>Poster Preview</DialogTitle>
               <button
                 onClick={() => setShowPosterPreview(false)}
-                className="p-1 rounded transition-colors cursor-pointer"
+                className="admin-squircle-xs p-1 transition-colors cursor-pointer"
                 style={{ color: '#888' }}
               >
                 <X size={16} />

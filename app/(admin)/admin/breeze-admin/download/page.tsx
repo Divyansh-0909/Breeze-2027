@@ -1,8 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { AlertCircle, CheckCircle2, Download, X } from "lucide-react";
-import { Alert, AlertAction, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Download } from "lucide-react";
+import { FloatingAlertStack, FloatingStatusAlert } from "@/components/breeze-admin/AdminStatusStates";
 
 const DOWNLOAD_OPTIONS = [
   { type: "transactions", label: "All Transactions", description: "Every submitted transaction (pending, approved, and rejected)." },
@@ -60,30 +60,27 @@ export default function DownloadPage() {
         <p className="text-[13px] mt-0.5" style={{ color: '#666' }}>Export data as CSV files for offline analysis</p>
       </div>
 
-      {error && (
-        <Alert variant="destructive" className="mb-4">
-          <AlertCircle />
-          <AlertTitle>Export failed</AlertTitle>
-          <AlertDescription>{error}</AlertDescription>
-          <AlertAction>
-            <button type="button" aria-label="Dismiss error" onClick={() => setError(null)} className="rounded p-1 opacity-75 hover:opacity-100">
-              <X className="h-3.5 w-3.5" />
-            </button>
-          </AlertAction>
-        </Alert>
-      )}
-
-      {downloadedFile && (
-        <Alert variant="success" className="mb-4">
-          <CheckCircle2 />
-          <AlertTitle>Export ready</AlertTitle>
-          <AlertDescription>Downloaded {downloadedFile}.</AlertDescription>
-          <AlertAction>
-            <button type="button" aria-label="Dismiss update" onClick={() => setDownloadedFile(null)} className="rounded p-1 opacity-75 hover:opacity-100">
-              <X className="h-3.5 w-3.5" />
-            </button>
-          </AlertAction>
-        </Alert>
+      {(error || downloadedFile) && (
+        <FloatingAlertStack>
+          {error && (
+            <FloatingStatusAlert
+              variant="destructive"
+              title="Export failed"
+              message={error}
+              dismissLabel="Dismiss error"
+              onDismiss={() => setError(null)}
+            />
+          )}
+          {downloadedFile && (
+            <FloatingStatusAlert
+              variant="success"
+              title="Export ready"
+              message={`Downloaded ${downloadedFile}.`}
+              dismissLabel="Dismiss update"
+              onDismiss={() => setDownloadedFile(null)}
+            />
+          )}
+        </FloatingAlertStack>
       )}
 
       {/* Download grid */}
@@ -103,7 +100,7 @@ export default function DownloadPage() {
             <button
               onClick={() => handleDownload(opt.type)}
               disabled={loading !== null}
-              className="shrink-0 flex items-center gap-1.5 px-3 py-[6px] rounded-md text-[12px] font-medium transition-colors duration-100 cursor-pointer"
+              className="admin-squircle-sm shrink-0 flex items-center gap-1.5 px-3 py-[6px] text-[12px] font-medium transition-colors duration-100 cursor-pointer"
               style={{
                 background: '#1a1a1a',
                 border: '1px solid #262626',
