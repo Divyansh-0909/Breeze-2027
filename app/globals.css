@@ -425,6 +425,27 @@ body {
   }
 } */
 
+/* Admin dashboard sidebar theme (HSL tokens for Tailwind v3 shadcn Sidebar) */
+.admin-sidebar-theme {
+  --background: 0 0% 4%;
+  --foreground: 0 0% 90%;
+  --border: 0 0% 12%;
+  --input: 0 0% 15%;
+  --ring: 0 0% 35%;
+  --accent: 0 0% 10%;
+  --accent-foreground: 0 0% 90%;
+  --muted: 0 0% 10%;
+  --muted-foreground: 0 0% 45%;
+  --sidebar-background: 0 0% 6.7%;
+  --sidebar-foreground: 0 0% 84%;
+  --sidebar-primary: 0 0% 90%;
+  --sidebar-primary-foreground: 0 0% 4%;
+  --sidebar-accent: 0 0% 10.2%;
+  --sidebar-accent-foreground: 0 0% 90%;
+  --sidebar-border: 0 0% 11.8%;
+  --sidebar-ring: 0 0% 35%;
+}
+
 /* Admin dashboard squircle corners with proportional fallback radius for iOS/Safari */
 .admin-squircle-panel {
   border-radius: 14px;
