@@ -178,7 +178,7 @@ export default function AdminLayout({
         {/* Footer / User Profile & Logout */}
         <div className="p-2 shrink-0 space-y-1.5" style={{ borderTop: "1px solid #1e1e1e" }}>
           {/* User Badge */}
-          <div className="flex items-center gap-2.5 px-2.5 py-2 rounded-md" style={{ background: "#141414", border: "1px solid #1d1d1d" }}>
+          <div className="admin-squircle-sm flex items-center gap-2.5 px-2.5 py-2" style={{ background: "#141414", border: "1px solid #1d1d1d" }}>
             <div className="w-6 h-6 rounded-full flex items-center justify-center text-[11px] font-semibold text-neutral-200" style={{ background: "#222" }}>
               {userEmail ? userEmail.charAt(0).toUpperCase() : "A"}
             </div>

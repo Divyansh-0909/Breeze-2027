@@ -120,7 +120,7 @@ export default function TransactionTable({
         </Alert>
       )}
       {/* Tab switcher */}
-      <div className="flex items-center gap-1 mb-4 p-0.5 rounded-lg w-fit" style={{ background: '#141414', border: '1px solid #1e1e1e' }}>
+      <div className="admin-squircle-sm flex items-center gap-1 mb-4 p-0.5 w-fit" style={{ background: '#141414', border: '1px solid #1e1e1e' }}>
         <button
           onClick={() => setActiveTab("pending")}
           className="flex items-center gap-2 px-4 py-1.5 rounded-md text-[13px] font-medium transition-all duration-100 cursor-pointer"
@@ -163,7 +163,7 @@ export default function TransactionTable({
           </p>
         </div>
       ) : (
-        <div className="rounded-lg overflow-hidden" style={{ border: '1px solid #1e1e1e' }}>
+        <div className="admin-squircle-panel overflow-hidden" style={{ border: '1px solid #1e1e1e' }}>
           {/* Header */}
           <div className={`grid gap-3 px-4 py-2.5 text-[11px] font-medium uppercase tracking-wider ${isRejected ? 'grid-cols-[1fr_1.5fr_1.5fr_1fr_0.8fr_80px_80px]' : 'grid-cols-[1fr_1.5fr_1.5fr_1fr_0.8fr]'}`} style={{ background: '#141414', color: '#555', borderBottom: '1px solid #1e1e1e' }}>
             <div>Time</div>
@@ -266,7 +266,7 @@ export default function TransactionTable({
               </DialogTrigger>
 
               {/* Transaction detail dialog */}
-              <DialogContent className="max-w-4xl w-11/12 max-h-[90vh] overflow-y-auto p-0 gap-0" style={{ background: '#141414', border: '1px solid #1e1e1e', color: '#e5e5e5' }}>
+              <DialogContent className="admin-squircle-panel max-w-4xl w-11/12 max-h-[90vh] overflow-y-auto p-0 gap-0" style={{ background: '#141414', border: '1px solid #1e1e1e', color: '#e5e5e5' }}>
                 <DialogHeader className="px-6 py-4" style={{ borderBottom: '1px solid #1e1e1e' }}>
                   <DialogTitle className="text-[15px] font-semibold" style={{ color: '#e5e5e5' }}>
                     {isRejected ? "Rejected Transaction" : "Transaction Details"}

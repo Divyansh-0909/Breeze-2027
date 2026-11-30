@@ -49,7 +49,7 @@ export default function ApprovedTable({
   }
 
   return (
-    <div className="rounded-lg overflow-hidden" style={{ border: '1px solid #1e1e1e' }}>
+    <div className="admin-squircle-panel overflow-hidden" style={{ border: '1px solid #1e1e1e' }}>
       {/* Header */}
       <div className="grid grid-cols-[1fr_1.5fr_1.5fr_1fr_0.8fr] gap-3 px-4 py-2.5 text-[11px] font-medium uppercase tracking-wider" style={{ background: '#141414', color: '#555', borderBottom: '1px solid #1e1e1e' }}>
         <div>Time</div>
@@ -87,7 +87,7 @@ export default function ApprovedTable({
             </div>
           </DialogTrigger>
 
-          <DialogContent className="max-w-4xl w-11/12 max-h-[90vh] overflow-y-auto p-0 gap-0" style={{ background: '#141414', border: '1px solid #1e1e1e', color: '#e5e5e5' }}>
+          <DialogContent className="admin-squircle-panel max-w-4xl w-11/12 max-h-[90vh] overflow-y-auto p-0 gap-0" style={{ background: '#141414', border: '1px solid #1e1e1e', color: '#e5e5e5' }}>
             <DialogHeader className="px-6 py-4" style={{ borderBottom: '1px solid #1e1e1e' }}>
               <DialogTitle className="text-[15px] font-semibold" style={{ color: '#e5e5e5' }}>
                 Approved Transaction

@@ -425,3 +425,55 @@ body {
   }
 } */
 
+/* Admin dashboard squircle corners with proportional fallback radius for iOS/Safari */
+.admin-squircle-panel {
+  border-radius: 14px;
+}
+
+.admin-squircle-card {
+  border-radius: 11px;
+}
+
+.admin-squircle-sm {
+  border-radius: 8px;
+}
+
+.admin-squircle-sheet-right {
+  border-top-left-radius: 14px;
+  border-bottom-left-radius: 14px;
+}
+
+.admin-squircle-sheet-left {
+  border-top-right-radius: 14px;
+  border-bottom-right-radius: 14px;
+}
+
+@supports (corner-shape: squircle) {
+  .admin-squircle-panel {
+    border-radius: 22px;
+    corner-shape: squircle;
+  }
+
+  .admin-squircle-card {
+    border-radius: 16px;
+    corner-shape: squircle;
+  }
+
+  .admin-squircle-sm {
+    border-radius: 12px;
+    corner-shape: squircle;
+  }
+
+  .admin-squircle-sheet-right {
+    border-top-left-radius: 22px;
+    border-bottom-left-radius: 22px;
+    corner-shape: squircle;
+  }
+
+  .admin-squircle-sheet-left {
+    border-top-right-radius: 22px;
+    border-bottom-right-radius: 22px;
+    corner-shape: squircle;
+  }
+}
+
