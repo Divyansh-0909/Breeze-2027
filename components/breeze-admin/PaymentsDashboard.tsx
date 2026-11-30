@@ -2200,7 +2200,7 @@ export default function PaymentsDashboard({
                     !previewOnly && (
                       <Link
                         className={secondaryButtonClass}
-                        href="/admin/breeze-admin"
+                        href="/admin/breeze-admin?tab=pending"
                       >
                         Review payment proof
                       </Link>
