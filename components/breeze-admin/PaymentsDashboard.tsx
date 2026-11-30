@@ -8,8 +8,10 @@ import {
   Building2,
   CheckCircle2,
   Info,
+  Mail,
+  PanelRightOpen,
   Plus,
-  Upload,
+  RefreshCw,
   X,
 } from "lucide-react";
 import type { ColumnMap } from "@/lib/payments/statements";
@@ -29,6 +31,17 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { Badge, type BadgeProps } from "@/components/ui/badge";
+import {
+  Combobox,
+  ComboboxContent,
+  ComboboxEmpty,
+  ComboboxInput,
+  ComboboxItem,
+  ComboboxList,
+  ComboboxTrigger,
+  ComboboxValue,
+} from "@/components/ui/combobox";
 import {
   Dialog,
   DialogContent,
@@ -167,42 +180,27 @@ const sampleOrder: Order = {
   paymentAudits: [],
 };
 
-function statusPillStyle(order: Order) {
-  if (order.rejected) {
-    return {
-      background: "rgba(248,113,113,0.1)",
-      color: "#f87171",
-      border: "1px solid rgba(248,113,113,0.2)",
-    };
-  }
+function orderStatusBadge(order: Order): {
+  variant: NonNullable<BadgeProps["variant"]>;
+  label: string;
+} {
+  if (order.rejected) return { variant: "destructive", label: "Rejected" };
   if (
     order.paymentStatus === "APPROVED_REVIEW_REQUIRED" ||
     order.paymentStatus === "NEEDS_REVIEW"
   ) {
-    return {
-      background: "rgba(251,191,36,0.1)",
-      color: "#fbbf24",
-      border: "1px solid rgba(251,191,36,0.2)",
-    };
+    return { variant: "warning", label: "Needs review" };
   }
   if (order.approved || order.paymentStatus === "APPROVED") {
-    return {
-      background: "rgba(52,211,153,0.1)",
-      color: "#34d399",
-      border: "1px solid rgba(52,211,153,0.2)",
-    };
+    return { variant: "success", label: "Approved" };
   }
   if (order.paymentStatus === "AWAITING_STATEMENT") {
-    return {
-      background: "rgba(56,189,248,0.1)",
-      color: "#38bdf8",
-      border: "1px solid rgba(56,189,248,0.2)",
-    };
+    return { variant: "info", label: "Waiting for statement" };
   }
+  const readable = order.paymentStatus.replaceAll("_", " ").toLowerCase();
   return {
-    background: "#1a1a1a",
-    color: "#888",
-    border: "1px solid #262626",
+    variant: "secondary",
+    label: readable.charAt(0).toUpperCase() + readable.slice(1),
   };
 }
 
@@ -229,6 +227,9 @@ export default function PaymentsDashboard({
   const [accountId, setAccountId] = useState(
     previewOnly ? sampleAccount.id : ""
   );
+  const [recheckAccountId, setRecheckAccountId] = useState(
+    previewOnly ? sampleAccount.id : ""
+  );
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
   const [notice, setNotice] = useState<NoticeState | null>(null);
@@ -244,7 +245,9 @@ export default function PaymentsDashboard({
   const [jevNotice, setJevNotice] = useState("");
   const [filter, setFilter] = useState<FilterTab>("ALL");
   const [accountsSheetOpen, setAccountsSheetOpen] = useState(false);
-  const [importSheetOpen, setImportSheetOpen] = useState(false);
+  const [selectedOrderToken, setSelectedOrderToken] = useState<string | null>(
+    null
+  );
   const [addAccountOpen, setAddAccountOpen] = useState(false);
   const [resumeAccountsAfterModal, setResumeAccountsAfterModal] =
     useState(false);
@@ -272,9 +275,15 @@ export default function PaymentsDashboard({
     setStatements(paymentData.statements);
     setJevConfigured(paymentData.jevConfigured);
     setJevModel(paymentData.jevModel ?? null);
+    const fallbackAccountId =
+      loadedAccounts.find((a) => a.active)?.id || loadedAccounts[0]?.id || "";
     setAccountId((current) => {
       if (current && loadedAccounts.some((a) => a.id === current)) return current;
       return loadedAccounts.find((a) => a.active)?.id || "";
+    });
+    setRecheckAccountId((current) => {
+      if (current && loadedAccounts.some((a) => a.id === current)) return current;
+      return fallbackAccountId;
     });
   }, [previewOnly, request]);
 
@@ -353,7 +362,7 @@ export default function PaymentsDashboard({
         title: previewOnly ? "Preview account added" : "Account saved",
         message: previewOnly
           ? "Preview account added locally."
-          : "Account saved. Activate it when ready to receive new orders.",
+          : "Account saved. Set it as active when you want to receive new orders on it.",
       });
     } catch (err) {
       setAccountFormError(
@@ -397,7 +406,7 @@ export default function PaymentsDashboard({
         variant: "success",
         title: "Account updated",
         message:
-          "Account updated. Existing orders keep their original receiving account.",
+          "Account updated. Existing orders still point to their original bank account.",
       });
     } catch (err) {
       setError(
@@ -424,7 +433,7 @@ export default function PaymentsDashboard({
         ],
       ],
       rowCount: 1,
-      warnings: ["Fictional statement for preview only."],
+      warnings: ["Sample bank statement for preview only."],
       sourceText: "Example statement",
       columns: canonicalColumns,
       format: "CSV",
@@ -458,20 +467,20 @@ export default function PaymentsDashboard({
         data.reviewed
           ? {
               variant: "info",
-              title: "Statement already imported",
+              title: "File already uploaded",
               message:
-                "This file has already been imported. You can run matching again without creating duplicate credits.",
+                "This statement was uploaded earlier. You can recheck matches without creating duplicate transactions.",
             }
           : {
               variant: "info",
-              title: "Statement extracted",
+              title: "Statement loaded",
               message:
-                "Statement extracted. Map columns and preview before importing.",
+                "Match the bank columns below and check the rows before importing.",
             }
       );
     } catch (err) {
       setError(
-        err instanceof Error ? err.message : "Statement upload failed."
+        err instanceof Error ? err.message : "Could not upload statement."
       );
     } finally {
       setBusy("");
@@ -520,7 +529,7 @@ export default function PaymentsDashboard({
       setNormalized(data);
     } catch (err) {
       setError(
-        err instanceof Error ? err.message : "Statement preview failed."
+        err instanceof Error ? err.message : "Could not read statement rows."
       );
     } finally {
       setBusy("");
@@ -531,9 +540,9 @@ export default function PaymentsDashboard({
     if (previewOnly) {
       setNotice({
         variant: "info",
-        title: "Preview matching complete",
+        title: "Preview check complete",
         message:
-          "Preview only: an exact reference + ₹800 incoming credit would be eligible after account note testing. No real order was approved.",
+          "Preview only: a matching ₹800 incoming payment with an order code would be eligible once statement note matching is verified. No real order was changed.",
       });
       return;
     }
@@ -553,15 +562,15 @@ export default function PaymentsDashboard({
       waiting += result.waiting;
       setNotice({
         variant: "info",
-        title: "Matching in progress",
-        message: `Matching: ${approved} approved, ${review} need review, ${waiting} waiting for a statement.`,
+        title: "Checking matches",
+        message: `${approved} approved · ${review} need manual review · ${waiting} still waiting for statement`,
       });
       afterToken = result.hasMore ? result.nextCursor : undefined;
       if (result.jev) {
         jevNote = result.jev.error
-          ? ` ${activeAssistant} labelling paused: ${result.jev.error}`
+          ? ` ${activeAssistant} suggestions paused: ${result.jev.error}`
           : result.jev.labelled
-            ? ` ${activeAssistant} labelled ${result.jev.labelled} review entr${result.jev.labelled === 1 ? "y" : "ies"}.`
+            ? ` ${activeAssistant} added suggestions for ${result.jev.labelled} review entr${result.jev.labelled === 1 ? "y" : "ies"}.`
             : "";
       }
     } while (afterToken);
@@ -571,7 +580,7 @@ export default function PaymentsDashboard({
     setNotice({
       variant: approved > 0 ? "success" : "info",
       title: "Matching complete",
-      message: `${approved} approved, ${review} need review, ${waiting} waiting. ${email.configured ? `${email.sent} confirmation email(s) sent; remaining emails stay queued.` : "Email is not configured; confirmations are queued."}${jevNote}`,
+      message: `${approved} approved · ${review} need review · ${waiting} waiting. ${email.configured ? `${email.sent} confirmation email(s) sent; others remain pending.` : "Email sending is not set up; confirmations remain pending."}${jevNote}`,
     });
     await reload();
   }
@@ -603,12 +612,12 @@ export default function PaymentsDashboard({
       setNotice({
         variant: result.conflicts > 0 ? "warning" : "success",
         title: "Statement imported",
-        message: `${result.imported} entries imported; ${result.duplicates} duplicates skipped; ${result.conflicts} conflicts held for review.`,
+        message: `${result.imported} new transactions saved · ${result.duplicates} duplicates skipped · ${result.conflicts} held for manual review.`,
       });
       await runMatching(result.accountId);
     } catch (err) {
       setError(
-        err instanceof Error ? err.message : "Statement import failed."
+        err instanceof Error ? err.message : "Could not import statement."
       );
     } finally {
       setBusy("");
@@ -665,9 +674,17 @@ export default function PaymentsDashboard({
     { key: "APPROVED", label: "Approved", count: approvedCount, accent: "#34d399" },
   ];
 
+  const selectedRecheckAccount =
+    accounts.find((account) => account.id === recheckAccountId) ||
+    activeAccount ||
+    accounts[0] ||
+    null;
+  const selectedOrder =
+    orders.find((order) => order.token === selectedOrderToken) ?? null;
+
   const hasOpenOverlay =
     accountsSheetOpen ||
-    importSheetOpen ||
+    Boolean(selectedOrder) ||
     addAccountOpen ||
     Boolean(verifyNotesTarget);
 
@@ -736,33 +753,27 @@ export default function PaymentsDashboard({
               {account.label}
             </strong>
             {typeof account._count?.transactions === "number" && (
-              <span className="shrink-0 rounded-full border border-[#262626] bg-[#161616] px-2 py-0.5 text-[10px] text-[#888]">
+              <Badge variant="secondary" className="h-4 px-1.5 text-[10px]">
                 {account._count.transactions} order
                 {account._count.transactions === 1 ? "" : "s"}
-              </span>
+              </Badge>
             )}
           </div>
           <div className="flex flex-wrap items-center gap-1.5">
-            <span
-              className={`rounded-full border px-2 py-0.5 text-[10px] font-medium ${
-                account.active
-                  ? "border-emerald-500/25 bg-emerald-500/10 text-emerald-400"
-                  : "border-[#262626] bg-[#161616] text-[#666]"
-              }`}
+            <Badge
+              variant={account.active ? "success" : "secondary"}
+              className="text-[10px]"
             >
-              {account.active ? "Active" : "Inactive"}
-            </span>
-            <span
-              className={`rounded-full border px-2 py-0.5 text-[10px] font-medium ${
-                account.noteMatchingVerified
-                  ? "border-emerald-500/25 bg-emerald-500/10 text-emerald-300"
-                  : "border-amber-500/25 bg-amber-500/10 text-amber-300"
-              }`}
+              {account.active ? "Active" : "Paused"}
+            </Badge>
+            <Badge
+              variant={account.noteMatchingVerified ? "success" : "warning"}
+              className="text-[10px]"
             >
               {account.noteMatchingVerified
-                ? "Notes verified"
-                : "Note test needed"}
-            </span>
+                ? "Order notes verified"
+                : "Needs note check"}
+            </Badge>
           </div>
         </div>
 
@@ -788,12 +799,17 @@ export default function PaymentsDashboard({
                 )
               }
             >
-              {account.active ? "Pause new payments" : "Use for new orders"}
+              {account.active ? "Pause account" : "Set as active"}
             </button>
             <button
               type="button"
               className={secondaryButtonClass}
               disabled={Boolean(busy)}
+              title={
+                account.noteMatchingVerified
+                  ? "Stop matching orders using UPI remarks/notes"
+                  : "Confirm whether order codes appear on this bank statement"
+              }
               onClick={() => {
                 if (account.noteMatchingVerified) {
                   void accountAction(account, "disableNotes");
@@ -803,12 +819,494 @@ export default function PaymentsDashboard({
               }}
             >
               {account.noteMatchingVerified
-                ? "Disable note matching"
-                : "Confirm note test"}
+                ? "Turn off note match"
+                : "Verify statement notes"}
             </button>
           </div>
         </div>
       </div>
+    );
+  }
+
+  function renderStatementImporter() {
+    return (
+      <>
+        <form onSubmit={uploadStatement} className="mt-4 space-y-3">
+          <label className="block space-y-1 text-[12px] text-[#aaa]">
+            <span className="block">Bank account</span>
+            <select
+              className={fieldClass}
+              value={accountId}
+              onChange={(event) => {
+                setAccountId(event.target.value);
+                setDraft(null);
+                setNormalized(null);
+              }}
+              required
+            >
+              <option value="">Choose account</option>
+              {accounts.map((account) => (
+                <option key={account.id} value={account.id}>
+                  {account.label} · {account.bankName} · {account.accountLast4}
+                  {account.active ? " (Active)" : ""}
+                </option>
+              ))}
+            </select>
+          </label>
+
+          {!previewOnly && (
+            <label className="block space-y-1 text-[12px] text-[#aaa]">
+              <span className="block">Bank statement file (CSV or PDF)</span>
+              <input
+                type="file"
+                name="file"
+                accept=".csv,.pdf,text/csv,application/pdf"
+                required
+                className="admin-squircle-sm block w-full border border-[#262626] bg-[#0a0a0a] px-3 py-1.5 text-[12px] text-[#aaa] file:mr-3 file:rounded file:border-0 file:bg-[#1e1e1e] file:px-2.5 file:py-1 file:text-[11px] file:font-medium file:text-[#e5e5e5]"
+              />
+            </label>
+          )}
+
+          {previewOnly ? (
+            <button
+              type="button"
+              className={primaryButtonClass}
+              onClick={sampleStatement}
+            >
+              Load sample statement
+            </button>
+          ) : (
+            <button
+              type="submit"
+              className={primaryButtonClass}
+              disabled={Boolean(busy) || !accountId}
+            >
+              {busy === "extract"
+                ? "Reading file…"
+                : "Upload & preview rows"}
+            </button>
+          )}
+        </form>
+
+        {draft && (
+          <div className="mt-5 space-y-4 border-t border-[#1e1e1e] pt-4">
+            <Alert variant="warning">
+              <AlertTriangle />
+              <AlertTitle>
+                Confirm this is the right account: {selected?.label} ·{" "}
+                {selected?.bankName} · {selected?.accountLast4}
+              </AlertTitle>
+              <AlertDescription>
+                {draft.warnings.length > 0 ? (
+                  draft.warnings.map((warning) => (
+                    <p key={warning}>{warning}</p>
+                  ))
+                ) : (
+                  <p>
+                    Check the columns and values below against your downloaded
+                    statement.
+                  </p>
+                )}
+              </AlertDescription>
+            </Alert>
+
+            {draft.headers.length > 0 && (
+              <>
+                <p className="text-[12px] text-[#888]">
+                  {draft.rowCount} row{draft.rowCount === 1 ? "" : "s"} found.
+                  Match the bank&apos;s columns below before importing.
+                </p>
+                <div className="grid gap-2.5 sm:grid-cols-2">
+                  {(Object.keys(columns) as (keyof ColumnMap)[]).map((key) => (
+                    <label
+                      className="space-y-1 text-[11px] capitalize text-[#aaa]"
+                      key={key}
+                    >
+                      <span className="block">
+                        {key === "reference" ? "UTR / Bank reference" : key}
+                      </span>
+                      <select
+                        className={fieldClass}
+                        value={columns[key]}
+                        onChange={(event) => {
+                          setColumns((previous) => ({
+                            ...previous,
+                            [key]: Number(event.target.value),
+                          }));
+                          setNormalized(null);
+                          setExtractionConfirmed(false);
+                        }}
+                      >
+                        <option value={-1}>Not in statement</option>
+                        {draft.headers.map((header, index) => (
+                          <option key={index} value={index}>
+                            {index + 1}. {header || "Unnamed column"}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  ))}
+                  <label className="space-y-1 text-[11px] text-[#aaa]">
+                    <span className="block">Date format</span>
+                    <select
+                      className={fieldClass}
+                      value={dateOrder}
+                      onChange={(event) => {
+                        setDateOrder(event.target.value as "DMY" | "MDY");
+                        setNormalized(null);
+                        setExtractionConfirmed(false);
+                      }}
+                    >
+                      <option value="DMY">DD/MM/YYYY (India)</option>
+                      <option value="MDY">MM/DD/YYYY (US)</option>
+                    </select>
+                  </label>
+                </div>
+
+                <div className="admin-squircle-card overflow-x-auto border border-[#1e1e1e]">
+                  <table className="w-full text-left text-[12px]">
+                    <thead className="bg-[#0f0f0f] text-[#888]">
+                      <tr>
+                        {draft.headers.map((header, index) => (
+                          <th
+                            className="border-b border-[#1e1e1e] px-3 py-2 font-medium"
+                            key={index}
+                          >
+                            {header}
+                          </th>
+                        ))}
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {draft.rows.slice(0, 8).map((row, index) => (
+                        <tr key={index} className="hover:bg-[#1a1a1a]/50">
+                          {row.map((cell, column) => (
+                            <td
+                              key={column}
+                              className="max-w-xs border-b border-[#1a1a1a] px-3 py-2 text-[#ccc]"
+                            >
+                              {cell}
+                            </td>
+                          ))}
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </>
+            )}
+
+            <details
+              open={!draft.headers.length}
+              className="admin-squircle-card border border-[#1e1e1e] bg-[#0f0f0f] px-3.5 py-2.5"
+            >
+              <summary className="cursor-pointer text-[12px] font-medium text-[#e5e5e5]">
+                Raw statement text &amp; manual CSV fix
+              </summary>
+              <pre className="admin-squircle-sm mt-3 max-h-48 overflow-auto whitespace-pre-wrap border border-[#1e1e1e] bg-[#0a0a0a] p-3 text-[11px] text-[#aaa]">
+                {draft.sourceText}
+              </pre>
+              <p className="my-2.5 text-[11px] text-[#888]">
+                If columns didn&apos;t read cleanly, paste fixed CSV rows using
+                this header:{" "}
+                <code className="rounded bg-[#1a1a1a] px-1.5 py-0.5 text-[#e5e5e5]">
+                  Date,Description,Credit,Debit,Bank Reference
+                </code>
+              </p>
+              <textarea
+                className={fieldClass + " min-h-32 font-mono text-[12px]"}
+                value={correctedCsv}
+                onChange={(event) => {
+                  setCorrectedCsv(event.target.value);
+                  setNormalized(null);
+                  setExtractionConfirmed(false);
+                }}
+                placeholder={
+                  "Date,Description,Credit,Debit,Bank Reference\n07/10/2026,UPI BREEZE BZ27ABCDEFGHJK,800.00,,627912345678"
+                }
+              />
+              <button
+                type="button"
+                className={secondaryButtonClass + " mt-2.5"}
+                disabled={Boolean(busy) || !correctedCsv.trim()}
+                onClick={() => void previewStatement(true)}
+              >
+                Apply fixed CSV
+              </button>
+            </details>
+
+            {draft.headers.length > 0 && (
+              <button
+                type="button"
+                className={primaryButtonClass}
+                disabled={Boolean(busy)}
+                onClick={() => void previewStatement()}
+              >
+                Check &amp; preview rows
+              </button>
+            )}
+
+            {normalized && (
+              <div className="admin-squircle-card space-y-3.5 border border-[#1e1e1e] bg-[#0f0f0f] p-3.5">
+                <p className="text-[12px] text-[#ccc]">
+                  <strong className="text-[#e5e5e5]">
+                    {normalized.transactionCount}
+                  </strong>{" "}
+                  transactions · {normalized.errorCount} errors ·{" "}
+                  {normalized.ignored} skipped (showing{" "}
+                  {normalized.transactionCount ? normalized.offset + 1 : 0}–
+                  {Math.min(
+                    normalized.offset + 100,
+                    normalized.transactionCount
+                  )}
+                  )
+                </p>
+
+                {normalized.errors.length > 0 && (
+                  <Alert variant="destructive">
+                    <AlertCircle />
+                    <AlertTitle>
+                      {normalized.errors.length} row error
+                      {normalized.errors.length === 1 ? "" : "s"}
+                    </AlertTitle>
+                    <AlertDescription>
+                      {normalized.errors.map((rowErr) => (
+                        <p key={rowErr.row}>
+                          Row {rowErr.row}: {rowErr.message}
+                        </p>
+                      ))}
+                    </AlertDescription>
+                  </Alert>
+                )}
+
+                <div className="admin-squircle-sm overflow-x-auto border border-[#1e1e1e]">
+                  <table className="w-full text-left text-[12px]">
+                    <thead className="bg-[#141414] text-[10px] uppercase tracking-wider text-[#666]">
+                      <tr>
+                        {[
+                          "Row",
+                          "Date",
+                          "Type",
+                          "Amount",
+                          "UTR / Bank ref",
+                          "Order code",
+                        ].map((label) => (
+                          <th
+                            className="border-b border-[#1e1e1e] px-2.5 py-2 font-medium"
+                            key={label}
+                          >
+                            {label}
+                          </th>
+                        ))}
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {normalized.normalized.map((row) => (
+                        <tr
+                          key={row.sourceRow}
+                          className="hover:bg-[#1a1a1a]/50"
+                        >
+                          <td className="border-b border-[#1a1a1a] px-2.5 py-2 text-[#888]">
+                            {row.sourceRow}
+                          </td>
+                          <td className="border-b border-[#1a1a1a] px-2.5 py-2 text-[#ccc]">
+                            {row.bookedAt.slice(0, 10)}
+                          </td>
+                          <td className="border-b border-[#1a1a1a] px-2.5 py-2">
+                            <span
+                              className={
+                                row.direction === "CREDIT"
+                                  ? "text-emerald-400"
+                                  : "text-red-400"
+                              }
+                            >
+                              {row.direction}
+                            </span>
+                          </td>
+                          <td className="border-b border-[#1a1a1a] px-2.5 py-2 font-medium text-[#e5e5e5]">
+                            ₹{(Number(row.amountPaise) / 100).toFixed(2)}
+                          </td>
+                          <td className="border-b border-[#1a1a1a] px-2.5 py-2 font-mono text-[11px] text-[#ccc]">
+                            {row.bankReference || (
+                              <span className="text-amber-300">Missing</span>
+                            )}
+                          </td>
+                          <td className="border-b border-[#1a1a1a] px-2.5 py-2 font-mono text-[11px] text-[#ccc]">
+                            {row.orderReferences.join(", ") || "—"}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+
+                {normalized.transactionCount > 100 && (
+                  <div className="flex gap-2">
+                    <button
+                      type="button"
+                      className={secondaryButtonClass}
+                      disabled={Boolean(busy) || normalized.offset === 0}
+                      onClick={() =>
+                        void previewStatement(
+                          false,
+                          Math.max(0, normalized.offset - 100)
+                        )
+                      }
+                    >
+                      Previous 100
+                    </button>
+                    <button
+                      type="button"
+                      className={secondaryButtonClass}
+                      disabled={
+                        Boolean(busy) ||
+                        normalized.offset + 100 >= normalized.transactionCount
+                      }
+                      onClick={() =>
+                        void previewStatement(false, normalized.offset + 100)
+                      }
+                    >
+                      Next 100
+                    </button>
+                  </div>
+                )}
+
+                <div className="space-y-2 pt-1">
+                  <label className="flex items-start gap-2 text-[12px] text-[#ccc]">
+                    <input
+                      type="checkbox"
+                      className="mt-0.5 h-3.5 w-3.5 rounded border-[#333] bg-[#0a0a0a]"
+                      checked={accountConfirmed}
+                      onChange={(event) =>
+                        setAccountConfirmed(event.target.checked)
+                      }
+                    />
+                    <span>
+                      I confirm this bank statement belongs to{" "}
+                      {selected?.label} (account ending {selected?.accountLast4}
+                      ).
+                    </span>
+                  </label>
+                  <label className="flex items-start gap-2 text-[12px] text-[#ccc]">
+                    <input
+                      type="checkbox"
+                      className="mt-0.5 h-3.5 w-3.5 rounded border-[#333] bg-[#0a0a0a]"
+                      checked={extractionConfirmed}
+                      onChange={(event) =>
+                        setExtractionConfirmed(event.target.checked)
+                      }
+                    />
+                    <span>
+                      I checked the dates, amounts, and UTR or order codes
+                      against the original statement.
+                    </span>
+                  </label>
+                </div>
+
+                <button
+                  type="button"
+                  className={primaryButtonClass}
+                  disabled={
+                    Boolean(busy) ||
+                    draft.reviewed ||
+                    !accountConfirmed ||
+                    !extractionConfirmed ||
+                    normalized.errorCount > 0 ||
+                    normalized.transactionCount === 0
+                  }
+                  onClick={() => void importStatement()}
+                >
+                  {busy === "import"
+                    ? "Importing & matching…"
+                    : draft.reviewed
+                      ? "Already imported"
+                      : "Import & match payments"}
+                </button>
+              </div>
+            )}
+
+            <div className="space-y-2">
+              <button
+                type="button"
+                className={secondaryButtonClass}
+                disabled={
+                  Boolean(busy) ||
+                  !draft.rows.length ||
+                  (!jevConfigured && !previewOnly)
+                }
+                onClick={() =>
+                  void runAction(async () => {
+                    if (previewOnly) {
+                      setJevNotice(
+                        "Preview: AI review adds a suggestion note only — it never auto-approves orders."
+                      );
+                      return;
+                    }
+                    const result = await post(
+                      "/api/breeze-admin/payments/statements",
+                      {
+                        action: "jev",
+                        statementId: draft.statementId,
+                        rowIndex: 0,
+                        correctedCsv: correctedCsv || undefined,
+                      }
+                    );
+                    setJevNotice(
+                      result.enabled
+                        ? `Row 1: ${result.classification} (${(result.confidence * 100).toFixed(1)}% confidence · ${result.providerModel}). Suggestion only.`
+                        : result.message
+                    );
+                  })
+                }
+              >
+                Ask {activeAssistant} to inspect row 1
+              </button>
+              {jevNotice ? (
+                <Alert variant="info">
+                  <Info />
+                  <AlertTitle>{activeAssistant} suggestion</AlertTitle>
+                  <AlertDescription>{jevNotice}</AlertDescription>
+                </Alert>
+              ) : (
+                <p className="text-[11px] text-[#666]">
+                  {jevConfigured
+                    ? `${activeAssistant} AI is ready (${jevModel}). Suggestions never auto-approve orders.`
+                    : "Add CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN to enable optional AI row suggestions."}
+                </p>
+              )}
+            </div>
+          </div>
+        )}
+
+        {statements.length > 0 && (
+          <div className="mt-5 border-t border-[#1e1e1e] pt-4">
+            <h3 className="text-[12px] font-semibold text-[#ccc]">
+              Recent uploads
+            </h3>
+            <ul className="mt-2 space-y-1.5 text-[12px] text-[#aaa]">
+              {statements.map((statement) => (
+                <li
+                  key={statement.id}
+                  className="admin-squircle-sm flex flex-wrap items-center justify-between gap-2 border border-[#1e1e1e] bg-[#0f0f0f] px-3 py-1.5"
+                >
+                  <span className="truncate">
+                    <strong className="text-[#e5e5e5]">
+                      {statement.filename}
+                    </strong>{" "}
+                    · {statement.account.label}
+                  </span>
+                  <Badge
+                    variant={statement.reviewed ? "success" : "warning"}
+                    className="text-[10px]"
+                  >
+                    {statement.reviewed ? "Imported" : "Not imported yet"}
+                  </Badge>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+      </>
     );
   }
 
@@ -921,337 +1419,267 @@ export default function PaymentsDashboard({
           </div>
         )}
 
-        {/* Bento Grid: Left = Full-height Payment queue, Right = Receiving accounts (top) + Import statement (bottom) */}
+        {/* Bento Grid: Left = Full-height scrollable Payment queue, Right = Receiving accounts (collapsed) + Import statement (full inline) */}
         <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1.42fr)_minmax(0,1fr)] lg:items-stretch">
-          {/* LEFT PANEL: Payment queue (Transactions-page list style) */}
-          <section className={`${panelClass} flex flex-col`}>
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <h2
-                className="text-[15px] font-semibold"
-                style={{ color: "#e5e5e5" }}
-              >
-                Payment queue
-              </h2>
+          {/* LEFT PANEL: Payment queue (Transactions-page list style, fills height & scrolls inside) */}
+          <div className="min-w-0 lg:relative lg:min-h-[calc(100vh-14.5rem)]">
+            <section
+              className={`${panelClass} flex max-h-[540px] flex-col lg:absolute lg:inset-0 lg:max-h-none`}
+            >
+              <div className="flex shrink-0 flex-wrap items-center justify-between gap-3">
+                <h2
+                  className="text-[15px] font-semibold"
+                  style={{ color: "#e5e5e5" }}
+                >
+                  Payment queue
+                </h2>
 
-              {/* Transactions-style tab switcher */}
-              <div
-                className="admin-squircle-sm flex flex-wrap items-center gap-1 p-0.5"
-                style={{ background: "#0f0f0f", border: "1px solid #1e1e1e" }}
-              >
-                {tabs.map((tab) => {
-                  const active = filter === tab.key;
-                  return (
-                    <button
-                      key={tab.key}
-                      type="button"
-                      onClick={() => setFilter(tab.key)}
-                      className="admin-squircle-sm flex cursor-pointer items-center gap-1.5 px-3 py-1 text-[12px] font-medium transition-all duration-100"
-                      style={{
-                        background: active ? "#1e1e1e" : "transparent",
-                        color: active ? "#e5e5e5" : "#666",
-                      }}
-                    >
-                      <span>{tab.label}</span>
-                      <span
-                        className="rounded-full px-1.5 py-0.5 text-[10px]"
+                {/* Transactions-style tab switcher */}
+                <div
+                  className="admin-squircle-sm flex flex-wrap items-center gap-1 p-0.5"
+                  style={{ background: "#0f0f0f", border: "1px solid #1e1e1e" }}
+                >
+                  {tabs.map((tab) => {
+                    const active = filter === tab.key;
+                    return (
+                      <button
+                        key={tab.key}
+                        type="button"
+                        onClick={() => setFilter(tab.key)}
+                        className="admin-squircle-sm flex cursor-pointer items-center gap-1.5 px-3 py-1 text-[12px] font-medium transition-all duration-100"
                         style={{
-                          background: active ? "#2d2d2d" : "#181818",
-                          color: active ? tab.accent : "#555",
+                          background: active ? "#1e1e1e" : "transparent",
+                          color: active ? "#e5e5e5" : "#666",
                         }}
                       >
-                        {tab.count}
-                      </span>
-                    </button>
-                  );
-                })}
+                        <span>{tab.label}</span>
+                        <Badge
+                          variant="secondary"
+                          className="h-4 border-transparent px-1.5 text-[10px]"
+                          style={{
+                            background: active ? "#2d2d2d" : "#181818",
+                            color: active ? tab.accent : "#555",
+                          }}
+                        >
+                          {tab.count}
+                        </Badge>
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
-            </div>
 
-            <div className="mt-3.5 flex flex-wrap gap-2">
-              {accounts.map((account) => (
+              <div className="mt-3.5 flex shrink-0 flex-wrap items-center justify-between gap-2.5">
+                <div className="flex w-full items-center gap-2 sm:w-auto">
+                  <Combobox
+                    value={selectedRecheckAccount?.id || ""}
+                    onValueChange={setRecheckAccountId}
+                    disabled={Boolean(busy) || accounts.length === 0}
+                    className="min-w-0 flex-1 sm:w-[260px] sm:flex-none"
+                  >
+                    <ComboboxTrigger aria-label="Select account to recheck">
+                      <ComboboxValue placeholder="Select receiving account">
+                        {selectedRecheckAccount
+                          ? `${selectedRecheckAccount.label} · ${selectedRecheckAccount.accountLast4}`
+                          : undefined}
+                      </ComboboxValue>
+                    </ComboboxTrigger>
+                    <ComboboxContent>
+                      <ComboboxInput placeholder="Search account…" />
+                      <ComboboxList>
+                        {accounts.map((account) => (
+                          <ComboboxItem
+                            key={account.id}
+                            value={account.id}
+                            keywords={`${account.label} ${account.bankName} ${account.accountLast4}`}
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="truncate">{account.label}</span>
+                              <div className="flex shrink-0 items-center gap-1.5">
+                                {account.active && (
+                                  <Badge
+                                    variant="success"
+                                    className="h-4 px-1.5 text-[9px]"
+                                  >
+                                    Active
+                                  </Badge>
+                                )}
+                                <span className="font-mono text-[10px] text-[#777]">
+                                  {account.accountLast4}
+                                </span>
+                              </div>
+                            </div>
+                          </ComboboxItem>
+                        ))}
+                        <ComboboxEmpty />
+                      </ComboboxList>
+                    </ComboboxContent>
+                  </Combobox>
+                  <button
+                    type="button"
+                    className={secondaryButtonClass}
+                    disabled={Boolean(busy) || !selectedRecheckAccount}
+                    onClick={() => {
+                      if (selectedRecheckAccount) {
+                        void runAction(() =>
+                          runMatching(selectedRecheckAccount.id)
+                        );
+                      }
+                    }}
+                  >
+                    <RefreshCw className="h-3.5 w-3.5" />
+                    <span>Recheck</span>
+                  </button>
+                </div>
+
                 <button
                   type="button"
-                  key={account.id}
                   className={secondaryButtonClass}
                   disabled={Boolean(busy)}
-                  onClick={() => void runAction(() => runMatching(account.id))}
-                >
-                  Recheck {account.label}
-                </button>
-              ))}
-              <button
-                type="button"
-                className={secondaryButtonClass}
-                disabled={Boolean(busy)}
-                onClick={() =>
-                  void runAction(async () => {
-                    if (previewOnly) {
-                      setNotice({
-                        variant: "info",
-                        title: "Preview email check",
-                        message: "Preview: no emails sent.",
+                  onClick={() =>
+                    void runAction(async () => {
+                      if (previewOnly) {
+                        setNotice({
+                          variant: "info",
+                          title: "Preview email check",
+                          message: "Preview: no emails sent.",
+                        });
+                        return;
+                      }
+                      const result = await post("/api/breeze-admin/payments", {
+                        action: "emails",
                       });
-                      return;
-                    }
-                    const result = await post("/api/breeze-admin/payments", {
-                      action: "emails",
-                    });
-                    setNotice({
-                      variant: result.configured ? "success" : "warning",
-                      title: result.configured
-                        ? "Email queue processed"
-                        : "Email not configured",
-                      message: result.configured
-                        ? `${result.sent} emails sent; ${result.failed} failed.`
-                        : "Configure email credentials to send queued confirmations.",
-                    });
-                    await reload();
-                  })
-                }
+                      setNotice({
+                        variant: result.configured ? "success" : "warning",
+                        title: result.configured
+                          ? "Emails sent"
+                          : "Email sending not configured",
+                        message: result.configured
+                          ? `${result.sent} sent · ${result.failed} failed.`
+                          : "Configure SMTP credentials to deliver pending confirmation emails.",
+                      });
+                      await reload();
+                    })
+                  }
+                >
+                  <Mail className="h-3.5 w-3.5" />
+                  <span>Send pending emails</span>
+                </button>
+              </div>
+
+              {/* Inner scrollable queue table (minimal main info + icon sheet button) */}
+              <div
+                className="admin-squircle-card mt-4 flex min-h-0 flex-1 flex-col overflow-hidden"
+                style={{ border: "1px solid #1e1e1e", background: "#0d0d0d" }}
               >
-                Send queued emails
-              </button>
-            </div>
-
-            {/* Inner queue table matching Transactions & Approved Records */}
-            <div
-              className="admin-squircle-card mt-4 overflow-hidden"
-              style={{ border: "1px solid #1e1e1e", background: "#0d0d0d" }}
-            >
-              {visibleOrders.length === 0 ? (
-                <div className="flex flex-col items-center justify-center py-16">
-                  <p className="text-[13px]" style={{ color: "#555" }}>
-                    No orders in this view
-                  </p>
-                </div>
-              ) : (
-                <div className="overflow-x-auto">
-                  <table className="w-full min-w-[600px] text-left text-[13px]">
-                    <thead>
-                      <tr
-                        className="text-[11px] font-medium uppercase tracking-wider"
-                        style={{
-                          background: "#141414",
-                          color: "#555",
-                          borderBottom: "1px solid #1e1e1e",
-                        }}
-                      >
-                        <th className="px-4 py-2.5 font-medium">Order</th>
-                        <th className="px-4 py-2.5 font-medium">Account</th>
-                        <th className="px-4 py-2.5 font-medium">Status</th>
-                        <th className="px-4 py-2.5 text-right font-medium">
-                          Amount
-                        </th>
-                        <th className="px-4 py-2.5 text-right font-medium">
-                          Review
-                        </th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {visibleOrders.map((order) => (
+                {visibleOrders.length === 0 ? (
+                  <div className="flex flex-1 flex-col items-center justify-center py-16">
+                    <p className="text-[13px]" style={{ color: "#555" }}>
+                      No orders in this view
+                    </p>
+                  </div>
+                ) : (
+                  <div className="min-h-0 flex-1 overflow-auto">
+                    <table className="w-full min-w-[540px] text-left text-[13px]">
+                      <thead className="sticky top-0 z-10">
                         <tr
-                          key={order.token}
-                          className="align-top transition-colors duration-75 hover:bg-[#141414]"
-                          style={{ borderBottom: "1px solid #1a1a1a" }}
+                          className="text-[11px] font-medium uppercase tracking-wider"
+                          style={{
+                            background: "#141414",
+                            color: "#555",
+                            borderBottom: "1px solid #1e1e1e",
+                          }}
                         >
-                          <td className="px-4 py-3">
-                            <p
-                              className="font-mono text-[13px] font-medium"
-                              style={{ color: "#e5e5e5" }}
-                            >
-                              {order.paymentReference || "Legacy order"}
-                            </p>
-                            <p
-                              className="mt-0.5 text-[12px]"
-                              style={{ color: "#888" }}
-                            >
-                              {order.name}
-                            </p>
-                            <p className="text-[11px]" style={{ color: "#555" }}>
-                              {order.email}
-                            </p>
-                          </td>
-                          <td
-                            className="px-4 py-3 text-[12px]"
-                            style={{ color: "#888" }}
-                          >
-                            {order.paymentAccount?.label || "Legacy account"}
-                          </td>
-                          <td className="px-4 py-3">
-                            <span
-                              className="inline-flex rounded-full px-2 py-0.5 text-[11px] font-medium"
-                              style={statusPillStyle(order)}
-                            >
-                              {order.paymentStatus.replaceAll("_", " ")}
-                            </span>
-                            {order.paymentReviewReason && (
-                              <p className="mt-1.5 text-[11px] text-amber-300/90">
-                                {order.paymentReviewReason}
-                              </p>
-                            )}
-                            {order.jevLabels?.map((jev, index) => {
-                              const labeler = jev.model?.startsWith(
-                                "cloudflare:"
-                              )
-                                ? "Clef"
-                                : "Jev";
-                              return (
-                                <p
-                                  key={index}
-                                  className="mt-1 text-[11px] text-sky-300"
-                                  title={`${labeler} suggestion only${jev.model ? ` (${jev.model})` : ""}. It never approves or rejects an order.`}
-                                >
-                                  {labeler}:{" "}
-                                  <span className="font-semibold">
-                                    {jev.label}
-                                  </span>{" "}
-                                  ({(jev.confidence * 100).toFixed(0)}%)
-                                  {jev.bankReference ? (
-                                    <span className="font-mono">
-                                      {" "}
-                                      · {jev.bankReference}
-                                    </span>
-                                  ) : null}
-                                </p>
-                              );
-                            })}
-                            <p
-                              className="mt-1.5 font-mono text-[11px]"
-                              style={{ color: "#666" }}
-                            >
-                              Bank:{" "}
-                              {order.bankReference ||
-                                order.claimedBankReference ||
-                                "Not supplied"}
-                            </p>
-                            <details
-                              className="mt-1.5 text-[11px]"
-                              style={{ color: "#666" }}
-                            >
-                              <summary className="cursor-pointer hover:text-[#aaa]">
-                                Audit &amp; email
-                              </summary>
-                              <div className="mt-1 space-y-1 pl-2">
-                                {order.paymentAudits.map((audit, index) => (
-                                  <p key={index}>
-                                    {audit.action} ·{" "}
-                                    {new Date(audit.createdAt).toLocaleString(
-                                      "en-IN"
-                                    )}
-                                  </p>
-                                ))}
-                                {order.paymentEmails.map((email) => (
-                                  <div
-                                    key={email.kind}
-                                    className="flex flex-wrap items-center gap-2"
-                                  >
-                                    <p
-                                      className={
-                                        email.status === "FAILED"
-                                          ? "text-red-400"
-                                          : "text-emerald-400"
-                                      }
-                                    >
-                                      {email.kind}: {email.status}
-                                    </p>
-                                    {email.status === "FAILED" && (
-                                      <button
-                                        type="button"
-                                        className="text-[#e5e5e5] underline hover:text-white disabled:opacity-40"
-                                        disabled={Boolean(busy)}
-                                        onClick={() =>
-                                          void runAction(async () => {
-                                            const result = await post(
-                                              "/api/breeze-admin/payments",
-                                              {
-                                                action: "retryEmail",
-                                                token: order.token,
-                                                kind: email.kind,
-                                              }
-                                            );
-                                            setNotice({
-                                              variant: result.emailSent
-                                                ? "success"
-                                                : "warning",
-                                              title: result.emailSent
-                                                ? "Email sent"
-                                                : "Email retry failed",
-                                              message: result.emailSent
-                                                ? "Email sent."
-                                                : result.emailError ||
-                                                  "Could not send email.",
-                                            });
-                                            await reload();
-                                          })
-                                        }
-                                      >
-                                        Retry email
-                                      </button>
-                                    )}
-                                  </div>
-                                ))}
-                              </div>
-                            </details>
-                          </td>
-                          <td
-                            className="px-4 py-3 text-right text-[13px] font-medium"
-                            style={{
-                              color: order.approved ? "#34d399" : "#e5e5e5",
-                            }}
-                          >
-                            ₹{order.amount}
-                          </td>
-                          <td className="px-4 py-3 text-right text-[12px]">
-                            <Link
-                              className="text-[#ccc] underline hover:text-white"
-                              href={
-                                previewOnly
-                                  ? "/payments/preview"
-                                  : `/checkout?token=${order.token}`
-                              }
-                            >
-                              View checkout
-                            </Link>
-                            {order.approved && !previewOnly && (
-                              <Link
-                                className="mt-1.5 block text-emerald-400 underline hover:text-emerald-300"
-                                href={`/reciept/${order.token}`}
-                              >
-                                Receipt
-                              </Link>
-                            )}
-                            {!order.approved &&
-                              !order.rejected &&
-                              !previewOnly && (
-                                <Link
-                                  className="mt-1.5 block text-amber-300 underline hover:text-amber-200"
-                                  href="/admin/breeze-admin"
-                                >
-                                  Review proof
-                                </Link>
-                              )}
-                          </td>
+                          <th className="px-4 py-2.5 font-medium">Order</th>
+                          <th className="px-4 py-2.5 font-medium">Account</th>
+                          <th className="px-4 py-2.5 font-medium">Status</th>
+                          <th className="px-4 py-2.5 text-right font-medium">
+                            Amount
+                          </th>
+                          <th className="w-14 px-4 py-2.5 text-right font-medium">
+                            Details
+                          </th>
                         </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              )}
-            </div>
+                      </thead>
+                      <tbody>
+                        {visibleOrders.map((order) => {
+                          const statusBadge = orderStatusBadge(order);
+                          return (
+                            <tr
+                              key={order.token}
+                              className="transition-colors duration-75 hover:bg-[#141414]"
+                              style={{ borderBottom: "1px solid #1a1a1a" }}
+                            >
+                              <td className="px-4 py-3">
+                                <p
+                                  className="font-mono text-[13px] font-medium"
+                                  style={{ color: "#e5e5e5" }}
+                                >
+                                  {order.paymentReference || "Legacy order"}
+                                </p>
+                                <p
+                                  className="mt-0.5 text-[12px]"
+                                  style={{ color: "#888" }}
+                                >
+                                  {order.name}
+                                </p>
+                              </td>
+                              <td
+                                className="px-4 py-3 text-[12px]"
+                                style={{ color: "#888" }}
+                              >
+                                {order.paymentAccount?.label ||
+                                  "Legacy account"}
+                              </td>
+                              <td className="px-4 py-3">
+                                <Badge variant={statusBadge.variant}>
+                                  {statusBadge.label}
+                                </Badge>
+                              </td>
+                              <td
+                                className="px-4 py-3 text-right text-[13px] font-medium"
+                                style={{
+                                  color: order.approved ? "#34d399" : "#e5e5e5",
+                                }}
+                              >
+                                ₹{order.amount}
+                              </td>
+                              <td className="px-4 py-3 text-right">
+                                <button
+                                  type="button"
+                                  aria-label={`Open details for ${order.paymentReference || order.name}`}
+                                  title="Open order details"
+                                  onClick={() =>
+                                    setSelectedOrderToken(order.token)
+                                  }
+                                  className="admin-squircle-sm inline-flex h-8 w-8 items-center justify-center border border-[#262626] bg-[#1a1a1a] text-[#ccc] transition-colors hover:border-[#333] hover:bg-[#222] hover:text-white"
+                                >
+                                  <PanelRightOpen className="h-3.5 w-3.5" />
+                                </button>
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </div>
 
-            <div
-              className="mt-auto flex items-center justify-between pt-3 text-[11px]"
-              style={{ color: "#555" }}
-            >
-              <span>
-                Showing {visibleOrders.length} of {orders.length} order
-                {orders.length === 1 ? "" : "s"}
-              </span>
-              <span>Sorted by latest</span>
-            </div>
-          </section>
+              <div
+                className="mt-auto flex shrink-0 items-center justify-between pt-3 text-[11px]"
+                style={{ color: "#555" }}
+              >
+                <span>
+                  Showing {visibleOrders.length} of {orders.length} order
+                  {orders.length === 1 ? "" : "s"}
+                </span>
+                <span>Newest first</span>
+              </div>
+            </section>
+          </div>
 
-          {/* RIGHT COLUMN: Top = Collapsed Receiving accounts (active only), Bottom = Import bank statement (single button) */}
+          {/* RIGHT COLUMN: Top = Collapsed Receiving accounts (active only), Bottom = Full Import a bank statement panel */}
           <div className="flex min-w-0 flex-col gap-5">
             {/* TOP RIGHT: Receiving accounts (collapsed — active account only) */}
             <section className={panelClass}>
@@ -1270,9 +1698,12 @@ export default function PaymentsDashboard({
                   >
                     <Building2 className="h-3.5 w-3.5 text-[#888]" />
                     <span>All accounts</span>
-                    <span className="rounded-full bg-[#242424] px-1.5 py-0.5 text-[10px] text-[#bbb]">
+                    <Badge
+                      variant="secondary"
+                      className="h-4 border-transparent bg-[#242424] px-1.5 text-[10px] text-[#bbb]"
+                    >
                       {accounts.length}
-                    </span>
+                    </Badge>
                   </button>
                   <button
                     type="button"
@@ -1337,42 +1768,19 @@ export default function PaymentsDashboard({
               </div>
             </section>
 
-            {/* BOTTOM RIGHT: Import a bank statement (collapsed — single opener button) */}
-            <section
-              className={`${panelClass} flex flex-1 flex-col justify-between gap-4`}
-            >
-              <div>
-                <h2
-                  className="text-[15px] font-semibold"
-                  style={{ color: "#e5e5e5" }}
-                >
-                  Import a bank statement
-                </h2>
-                <p className="mt-1 text-[12px]" style={{ color: "#666" }}>
-                  PDF or CSV up to 10 MB · verify extracted rows against export
-                </p>
-              </div>
+            {/* BOTTOM RIGHT: Full inline Import a bank statement panel */}
+            <section className={`${panelClass} flex-1`}>
+              <h2
+                className="text-[15px] font-semibold"
+                style={{ color: "#e5e5e5" }}
+              >
+                Import a bank statement
+              </h2>
+              <p className="mt-0.5 text-[12px]" style={{ color: "#666" }}>
+                PDF or CSV up to 10 MB · check rows before confirming payments
+              </p>
 
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <button
-                  type="button"
-                  className={primaryButtonClass}
-                  onClick={() => setImportSheetOpen(true)}
-                >
-                  <Upload className="h-3.5 w-3.5" />
-                  <span>
-                    {draft
-                      ? "Continue statement import"
-                      : "Import bank statement"}
-                  </span>
-                </button>
-                {statements.length > 0 && (
-                  <span className="text-[11px]" style={{ color: "#666" }}>
-                    {statements.length} recent import
-                    {statements.length === 1 ? "" : "s"}
-                  </span>
-                )}
-              </div>
+              {renderStatementImporter()}
             </section>
           </div>
         </div>
@@ -1392,9 +1800,9 @@ export default function PaymentsDashboard({
               Receiving accounts
             </SheetTitle>
             <SheetDescription style={{ color: "#666" }}>
-              {accounts.length} configured account
-              {accounts.length === 1 ? "" : "s"} · Existing orders keep their
-              original receiving account
+              {accounts.length} saved account
+              {accounts.length === 1 ? "" : "s"} · Existing orders stay linked to
+              the account they were paid on
             </SheetDescription>
           </SheetHeader>
 
@@ -1406,10 +1814,10 @@ export default function PaymentsDashboard({
                 style={{ background: "#0f0f0f", borderColor: "#222" }}
               >
                 <p className="text-[13px] font-medium text-[#e5e5e5]">
-                  No receiving accounts configured
+                  No receiving accounts saved
                 </p>
                 <p className="mt-1 text-[12px] text-[#666]">
-                  Add a receiving bank account to activate UPI payments.
+                  Add a bank account to generate student UPI QR codes.
                 </p>
               </div>
             ) : (
@@ -1427,7 +1835,7 @@ export default function PaymentsDashboard({
             }}
           >
             <span className="text-[11px]" style={{ color: "#666" }}>
-              Only one account accepts new orders at a time
+              Only one active account receives new student orders
             </span>
             <button
               type="button"
@@ -1442,520 +1850,302 @@ export default function PaymentsDashboard({
         </SheetContent>
       </Sheet>
 
-      {/* Sheet: Import a bank statement (full workflow) */}
-      <Sheet open={importSheetOpen} onOpenChange={setImportSheetOpen}>
+      {/* Sheet: Order details (emails, bank ref, Clef/Jev labels, audits) */}
+      <Sheet
+        open={Boolean(selectedOrder)}
+        onOpenChange={(open) => {
+          if (!open) setSelectedOrderToken(null);
+        }}
+      >
         <SheetContent
           side="right"
-          className="admin-squircle-sheet-right flex w-full flex-col gap-0 border-l border-[#1e1e1e] bg-[#141414] p-0 text-[#e5e5e5] sm:max-w-[740px]"
+          className="admin-squircle-sheet-right flex w-full flex-col gap-0 border-l border-[#1e1e1e] bg-[#141414] p-0 text-[#e5e5e5] sm:max-w-[560px]"
         >
-          <SheetHeader
-            className="px-5 py-4 pr-12"
-            style={{ borderBottom: "1px solid #1e1e1e" }}
-          >
-            <SheetTitle style={{ color: "#e5e5e5" }}>
-              Import a bank statement
-            </SheetTitle>
-            <SheetDescription style={{ color: "#666" }}>
-              PDF or CSV up to 10 MB · verify extracted rows against export
-            </SheetDescription>
-          </SheetHeader>
-
-          <div className="flex-1 space-y-5 overflow-y-auto overflow-x-hidden p-5">
-            {renderStatusAlerts()}
-            <form onSubmit={uploadStatement} className="space-y-3">
-                <label className="block space-y-1 text-[12px] text-[#aaa]">
-                  <span className="block">Receiving account</span>
-                  <select
-                    className={fieldClass}
-                    value={accountId}
-                    onChange={(event) => {
-                      setAccountId(event.target.value);
-                      setDraft(null);
-                      setNormalized(null);
-                    }}
-                    required
+          {selectedOrder && (
+            <>
+              <SheetHeader
+                className="px-5 py-4 pr-12"
+                style={{ borderBottom: "1px solid #1e1e1e" }}
+              >
+                <div className="flex flex-wrap items-center gap-2">
+                  <SheetTitle
+                    className="font-mono text-[15px]"
+                    style={{ color: "#e5e5e5" }}
                   >
-                    <option value="">Choose account</option>
-                    {accounts.map((account) => (
-                      <option key={account.id} value={account.id}>
-                        {account.label} · {account.bankName} ·{" "}
-                        {account.accountLast4}
-                        {account.active ? " (Active)" : ""}
-                      </option>
-                    ))}
-                  </select>
-                </label>
+                    {selectedOrder.paymentReference || "Legacy order"}
+                  </SheetTitle>
+                  <Badge variant={orderStatusBadge(selectedOrder).variant}>
+                    {orderStatusBadge(selectedOrder).label}
+                  </Badge>
+                </div>
+                <SheetDescription style={{ color: "#666" }}>
+                  {selectedOrder.name} · ₹{selectedOrder.amount}
+                </SheetDescription>
+              </SheetHeader>
 
-                {!previewOnly && (
-                  <label className="block space-y-1 text-[12px] text-[#aaa]">
-                    <span className="block">Bank export</span>
-                    <input
-                      type="file"
-                      name="file"
-                      accept=".csv,.pdf,text/csv,application/pdf"
-                      required
-                      className="admin-squircle-sm block w-full border border-[#262626] bg-[#0a0a0a] px-3 py-1.5 text-[12px] text-[#aaa] file:mr-3 file:rounded file:border-0 file:bg-[#1e1e1e] file:px-2.5 file:py-1 file:text-[11px] file:font-medium file:text-[#e5e5e5]"
-                    />
-                  </label>
-                )}
+              <div className="flex-1 space-y-4 overflow-y-auto overflow-x-hidden p-5">
+                {renderStatusAlerts()}
 
-                {previewOnly ? (
-                  <button
-                    type="button"
-                    className={primaryButtonClass}
-                    onClick={sampleStatement}
-                  >
-                    Load sample statement
-                  </button>
-                ) : (
-                  <button
-                    type="submit"
-                    className={primaryButtonClass}
-                    disabled={Boolean(busy) || !accountId}
-                  >
-                    {busy === "extract"
-                      ? "Extracting statement…"
-                      : "Extract and preview"}
-                  </button>
-                )}
-              </form>
-
-              {draft && (
-                <div className="mt-5 space-y-4 border-t border-[#1e1e1e] pt-4">
-                  <Alert variant="warning">
-                    <AlertTriangle />
-                    <AlertTitle>
-                      Verify account: {selected?.label} · {selected?.bankName} ·{" "}
-                      {selected?.accountLast4}
-                    </AlertTitle>
-                    <AlertDescription>
-                      {draft.warnings.length > 0 ? (
-                        draft.warnings.map((warning) => (
-                          <p key={warning}>{warning}</p>
-                        ))
-                      ) : (
-                        <p>
-                          Check extracted columns and values against your
-                          original statement.
-                        </p>
-                      )}
-                    </AlertDescription>
-                  </Alert>
-
-                  {draft.headers.length > 0 && (
-                    <>
-                      <p className="text-[12px] text-[#888]">
-                        {draft.rowCount} extracted row
-                        {draft.rowCount === 1 ? "" : "s"}. Map columns below; no
-                        orders are approved during preview.
+                {/* Customer & payment summary */}
+                <div
+                  className="admin-squircle-card space-y-2.5 border p-4 text-[12px]"
+                  style={{ background: "#0f0f0f", borderColor: "#222" }}
+                >
+                  <h3 className="text-[11px] font-medium uppercase tracking-wider text-[#666]">
+                    Payment summary
+                  </h3>
+                  <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                    <div>
+                      <p className="text-[11px] text-[#666]">Student name</p>
+                      <p className="mt-0.5 font-medium text-[#e5e5e5]">
+                        {selectedOrder.name}
                       </p>
-                      <div className="grid gap-2.5 sm:grid-cols-2">
-                        {(Object.keys(columns) as (keyof ColumnMap)[]).map(
-                          (key) => (
-                            <label
-                              className="space-y-1 text-[11px] capitalize text-[#aaa]"
-                              key={key}
-                            >
-                              <span className="block">
-                                {key === "reference"
-                                  ? "Bank reference / UTR"
-                                  : key}
-                              </span>
-                              <select
-                                className={fieldClass}
-                                value={columns[key]}
-                                onChange={(event) => {
-                                  setColumns((previous) => ({
-                                    ...previous,
-                                    [key]: Number(event.target.value),
-                                  }));
-                                  setNormalized(null);
-                                  setExtractionConfirmed(false);
-                                }}
-                              >
-                                <option value={-1}>Not present</option>
-                                {draft.headers.map((header, index) => (
-                                  <option key={index} value={index}>
-                                    {index + 1}. {header || "Unnamed column"}
-                                  </option>
-                                ))}
-                              </select>
-                            </label>
-                          )
-                        )}
-                        <label className="space-y-1 text-[11px] text-[#aaa]">
-                          <span className="block">Date order</span>
-                          <select
-                            className={fieldClass}
-                            value={dateOrder}
-                            onChange={(event) => {
-                              setDateOrder(
-                                event.target.value as "DMY" | "MDY"
-                              );
-                              setNormalized(null);
-                              setExtractionConfirmed(false);
-                            }}
-                          >
-                            <option value="DMY">Day / month / year</option>
-                            <option value="MDY">Month / day / year</option>
-                          </select>
-                        </label>
-                      </div>
-
-                      <div className="admin-squircle-card overflow-x-auto border border-[#1e1e1e]">
-                        <table className="w-full text-left text-[12px]">
-                          <thead className="bg-[#0f0f0f] text-[#888]">
-                            <tr>
-                              {draft.headers.map((header, index) => (
-                                <th
-                                  className="border-b border-[#1e1e1e] px-3 py-2 font-medium"
-                                  key={index}
-                                >
-                                  {header}
-                                </th>
-                              ))}
-                            </tr>
-                          </thead>
-                          <tbody>
-                            {draft.rows.slice(0, 8).map((row, index) => (
-                              <tr key={index} className="hover:bg-[#1a1a1a]/50">
-                                {row.map((cell, column) => (
-                                  <td
-                                    key={column}
-                                    className="max-w-xs border-b border-[#1a1a1a] px-3 py-2 text-[#ccc]"
-                                  >
-                                    {cell}
-                                  </td>
-                                ))}
-                              </tr>
-                            ))}
-                          </tbody>
-                        </table>
-                      </div>
-                    </>
-                  )}
-
-                  <details
-                    open={!draft.headers.length}
-                    className="admin-squircle-card border border-[#1e1e1e] bg-[#0f0f0f] px-3.5 py-2.5"
-                  >
-                    <summary className="cursor-pointer text-[12px] font-medium text-[#e5e5e5]">
-                      Extracted text and corrected CSV
-                    </summary>
-                    <pre className="admin-squircle-sm mt-3 max-h-48 overflow-auto whitespace-pre-wrap border border-[#1e1e1e] bg-[#0a0a0a] p-3 text-[11px] text-[#aaa]">
-                      {draft.sourceText}
-                    </pre>
-                    <p className="my-2.5 text-[11px] text-[#888]">
-                      Paste corrected CSV if needed using header:{" "}
-                      <code className="rounded bg-[#1a1a1a] px-1.5 py-0.5 text-[#e5e5e5]">
-                        Date,Description,Credit,Debit,Bank Reference
-                      </code>
-                    </p>
-                    <textarea
-                      className={fieldClass + " min-h-32 font-mono text-[12px]"}
-                      value={correctedCsv}
-                      onChange={(event) => {
-                        setCorrectedCsv(event.target.value);
-                        setNormalized(null);
-                        setExtractionConfirmed(false);
-                      }}
-                      placeholder={
-                        "Date,Description,Credit,Debit,Bank Reference\n07/10/2026,UPI BREEZE BZ27ABCDEFGHJK,800.00,,627912345678"
-                      }
-                    />
-                    <button
-                      type="button"
-                      className={secondaryButtonClass + " mt-2.5"}
-                      disabled={Boolean(busy) || !correctedCsv.trim()}
-                      onClick={() => void previewStatement(true)}
-                    >
-                      Preview corrected CSV
-                    </button>
-                  </details>
-
-                  {draft.headers.length > 0 && (
-                    <button
-                      type="button"
-                      className={primaryButtonClass}
-                      disabled={Boolean(busy)}
-                      onClick={() => void previewStatement()}
-                    >
-                      Validate mapped rows
-                    </button>
-                  )}
-
-                  {normalized && (
-                    <div className="admin-squircle-card space-y-3.5 border border-[#1e1e1e] bg-[#0f0f0f] p-3.5">
-                      <p className="text-[12px] text-[#ccc]">
-                        <strong className="text-[#e5e5e5]">
-                          {normalized.transactionCount}
-                        </strong>{" "}
-                        transactions · {normalized.errorCount} invalid ·{" "}
-                        {normalized.ignored} ignored (showing{" "}
-                        {normalized.transactionCount
-                          ? normalized.offset + 1
-                          : 0}
-                        –
-                        {Math.min(
-                          normalized.offset + 100,
-                          normalized.transactionCount
-                        )}
-                        )
-                      </p>
-
-                      {normalized.errors.length > 0 && (
-                        <Alert variant="destructive">
-                          <AlertCircle />
-                          <AlertTitle>
-                            {normalized.errors.length} invalid row
-                            {normalized.errors.length === 1 ? "" : "s"}
-                          </AlertTitle>
-                          <AlertDescription>
-                            {normalized.errors.map((rowErr) => (
-                              <p key={rowErr.row}>
-                                Row {rowErr.row}: {rowErr.message}
-                              </p>
-                            ))}
-                          </AlertDescription>
-                        </Alert>
-                      )}
-
-                      <div className="admin-squircle-sm overflow-x-auto border border-[#1e1e1e]">
-                        <table className="w-full text-left text-[12px]">
-                          <thead className="bg-[#141414] text-[10px] uppercase tracking-wider text-[#666]">
-                            <tr>
-                              {[
-                                "Row",
-                                "Date",
-                                "Type",
-                                "Amount",
-                                "Bank ref",
-                                "Order",
-                              ].map((label) => (
-                                <th
-                                  className="border-b border-[#1e1e1e] px-2.5 py-2 font-medium"
-                                  key={label}
-                                >
-                                  {label}
-                                </th>
-                              ))}
-                            </tr>
-                          </thead>
-                          <tbody>
-                            {normalized.normalized.map((row) => (
-                              <tr
-                                key={row.sourceRow}
-                                className="hover:bg-[#1a1a1a]/50"
-                              >
-                                <td className="border-b border-[#1a1a1a] px-2.5 py-2 text-[#888]">
-                                  {row.sourceRow}
-                                </td>
-                                <td className="border-b border-[#1a1a1a] px-2.5 py-2 text-[#ccc]">
-                                  {row.bookedAt.slice(0, 10)}
-                                </td>
-                                <td className="border-b border-[#1a1a1a] px-2.5 py-2">
-                                  <span
-                                    className={
-                                      row.direction === "CREDIT"
-                                        ? "text-emerald-400"
-                                        : "text-red-400"
-                                    }
-                                  >
-                                    {row.direction}
-                                  </span>
-                                </td>
-                                <td className="border-b border-[#1a1a1a] px-2.5 py-2 font-medium text-[#e5e5e5]">
-                                  ₹{(Number(row.amountPaise) / 100).toFixed(2)}
-                                </td>
-                                <td className="border-b border-[#1a1a1a] px-2.5 py-2 font-mono text-[11px] text-[#ccc]">
-                                  {row.bankReference || (
-                                    <span className="text-amber-300">
-                                      Missing
-                                    </span>
-                                  )}
-                                </td>
-                                <td className="border-b border-[#1a1a1a] px-2.5 py-2 font-mono text-[11px] text-[#ccc]">
-                                  {row.orderReferences.join(", ") || "—"}
-                                </td>
-                              </tr>
-                            ))}
-                          </tbody>
-                        </table>
-                      </div>
-
-                      {normalized.transactionCount > 100 && (
-                        <div className="flex gap-2">
-                          <button
-                            type="button"
-                            className={secondaryButtonClass}
-                            disabled={Boolean(busy) || normalized.offset === 0}
-                            onClick={() =>
-                              void previewStatement(
-                                false,
-                                Math.max(0, normalized.offset - 100)
-                              )
-                            }
-                          >
-                            Previous 100
-                          </button>
-                          <button
-                            type="button"
-                            className={secondaryButtonClass}
-                            disabled={
-                              Boolean(busy) ||
-                              normalized.offset + 100 >=
-                                normalized.transactionCount
-                            }
-                            onClick={() =>
-                              void previewStatement(
-                                false,
-                                normalized.offset + 100
-                              )
-                            }
-                          >
-                            Next 100
-                          </button>
-                        </div>
-                      )}
-
-                      <div className="space-y-2 pt-1">
-                        <label className="flex items-start gap-2 text-[12px] text-[#ccc]">
-                          <input
-                            type="checkbox"
-                            className="mt-0.5 h-3.5 w-3.5 rounded border-[#333] bg-[#0a0a0a]"
-                            checked={accountConfirmed}
-                            onChange={(event) =>
-                              setAccountConfirmed(event.target.checked)
-                            }
-                          />
-                          <span>
-                            This is the bank statement for {selected?.label},
-                            account ending {selected?.accountLast4}.
-                          </span>
-                        </label>
-                        <label className="flex items-start gap-2 text-[12px] text-[#ccc]">
-                          <input
-                            type="checkbox"
-                            className="mt-0.5 h-3.5 w-3.5 rounded border-[#333] bg-[#0a0a0a]"
-                            checked={extractionConfirmed}
-                            onChange={(event) =>
-                              setExtractionConfirmed(event.target.checked)
-                            }
-                          />
-                          <span>
-                            I checked all extracted rows, references, dates, and
-                            credit/debit amounts against the original statement.
-                          </span>
-                        </label>
-                      </div>
-
-                      <button
-                        type="button"
-                        className={primaryButtonClass}
-                        disabled={
-                          Boolean(busy) ||
-                          draft.reviewed ||
-                          !accountConfirmed ||
-                          !extractionConfirmed ||
-                          normalized.errorCount > 0 ||
-                          normalized.transactionCount === 0
-                        }
-                        onClick={() => void importStatement()}
-                      >
-                        {busy === "import"
-                          ? "Importing and matching…"
-                          : draft.reviewed
-                            ? "Statement already imported"
-                            : "Import and automatically match payments"}
-                      </button>
                     </div>
-                  )}
-
-                  <div className="space-y-2">
-                    <button
-                      type="button"
-                      className={secondaryButtonClass}
-                      disabled={
-                        Boolean(busy) ||
-                        !draft.rows.length ||
-                        (!jevConfigured && !previewOnly)
-                      }
-                      onClick={() =>
-                        void runAction(async () => {
-                          if (previewOnly) {
-                            setJevNotice(
-                              "Preview: Clef/Jev supplies a review suggestion; it cannot approve an order."
-                            );
-                            return;
-                          }
-                          const result = await post(
-                            "/api/breeze-admin/payments/statements",
-                            {
-                              action: "jev",
-                              statementId: draft.statementId,
-                              rowIndex: 0,
-                              correctedCsv: correctedCsv || undefined,
-                            }
-                          );
-                          setJevNotice(
-                            result.enabled
-                              ? `First row: ${result.classification}, confidence ${(result.confidence * 100).toFixed(1)}%, ${result.inputTokens} input tokens (${result.providerModel}). Suggestion only.`
-                              : result.message
-                          );
-                        })
-                      }
-                    >
-                      Ask {activeAssistant} about the first extracted row
-                    </button>
-                    {jevNotice ? (
-                      <Alert variant="info">
-                        <Info />
-                        <AlertTitle>{activeAssistant} review</AlertTitle>
-                        <AlertDescription>{jevNotice}</AlertDescription>
-                      </Alert>
-                    ) : (
-                      <p className="text-[11px] text-[#666]">
-                        {jevConfigured
-                          ? `${activeAssistant} configured (${jevModel}). Suggestions never approve orders.`
-                          : "Add CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN in env for optional Clef review."}
+                    <div>
+                      <p className="text-[11px] text-[#666]">Student email</p>
+                      <p className="mt-0.5 break-all text-[#ccc]">
+                        {selectedOrder.email}
                       </p>
-                    )}
+                    </div>
+                    <div>
+                      <p className="text-[11px] text-[#666]">
+                        Paid to account
+                      </p>
+                      <p className="mt-0.5 text-[#ccc]">
+                        {selectedOrder.paymentAccount?.label ||
+                          "Legacy account"}
+                      </p>
+                    </div>
+                    <div>
+                      <p className="text-[11px] text-[#666]">Amount</p>
+                      <p
+                        className="mt-0.5 font-medium"
+                        style={{
+                          color: selectedOrder.approved ? "#34d399" : "#e5e5e5",
+                        }}
+                      >
+                        ₹{selectedOrder.amount}
+                      </p>
+                    </div>
+                    <div>
+                      <p className="text-[11px] text-[#666]">
+                        UTR / Bank reference
+                      </p>
+                      <p className="mt-0.5 break-all font-mono text-[11px] text-[#ccc]">
+                        {selectedOrder.bankReference ||
+                          selectedOrder.claimedBankReference ||
+                          "Not entered yet"}
+                      </p>
+                    </div>
+                    <div>
+                      <p className="text-[11px] text-[#666]">Order link ID</p>
+                      <p className="mt-0.5 break-all font-mono text-[11px] text-[#777]">
+                        {selectedOrder.token}
+                      </p>
+                    </div>
                   </div>
                 </div>
-              )}
 
-              {statements.length > 0 && (
-                <div className="mt-5 border-t border-[#1e1e1e] pt-4">
-                  <h3 className="text-[12px] font-semibold text-[#ccc]">
-                    Recent imports
-                  </h3>
-                  <ul className="mt-2 space-y-1.5 text-[12px] text-[#aaa]">
-                    {statements.map((statement) => (
-                      <li
-                        key={statement.id}
-                        className="admin-squircle-sm flex flex-wrap items-center justify-between gap-2 border border-[#1e1e1e] bg-[#0f0f0f] px-3 py-1.5"
-                      >
-                        <span className="truncate">
-                          <strong className="text-[#e5e5e5]">
-                            {statement.filename}
-                          </strong>{" "}
-                          · {statement.account.label}
-                        </span>
-                        <span
-                          className={`rounded-full border px-2 py-0.5 text-[10px] font-medium ${
-                            statement.reviewed
-                              ? "border-emerald-500/25 bg-emerald-500/10 text-emerald-400"
-                              : "border-amber-500/25 bg-amber-500/10 text-amber-300"
-                          }`}
+                {/* Review reason & Clef/Jev advisory labels */}
+                {(selectedOrder.paymentReviewReason ||
+                  (selectedOrder.jevLabels &&
+                    selectedOrder.jevLabels.length > 0)) && (
+                  <div
+                    className="admin-squircle-card space-y-2 border p-4"
+                    style={{ background: "#0f0f0f", borderColor: "#222" }}
+                  >
+                    <h3 className="text-[11px] font-medium uppercase tracking-wider text-[#666]">
+                      Review notes &amp; AI suggestions
+                    </h3>
+                    {selectedOrder.paymentReviewReason && (
+                      <Alert variant="warning">
+                        <AlertTriangle />
+                        <AlertTitle>Needs manual check</AlertTitle>
+                        <AlertDescription>
+                          {selectedOrder.paymentReviewReason}
+                        </AlertDescription>
+                      </Alert>
+                    )}
+                    {selectedOrder.jevLabels?.map((jev, index) => {
+                      const labeler = jev.model?.startsWith("cloudflare:")
+                        ? "Clef"
+                        : "Jev";
+                      return (
+                        <div
+                          key={index}
+                          className="admin-squircle-sm flex flex-wrap items-center justify-between gap-2 border border-sky-500/20 bg-sky-500/5 px-3 py-2 text-[12px]"
+                          title={`${labeler} suggestion only${jev.model ? ` (${jev.model})` : ""}. It never approves or rejects an order.`}
                         >
-                          {statement.reviewed ? "Imported" : "Draft"}
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
+                          <div className="flex items-center gap-2 text-sky-200">
+                            <Badge variant="info">{labeler}</Badge>
+                            <span className="font-semibold">{jev.label}</span>
+                            <span className="text-sky-300/80">
+                              ({(jev.confidence * 100).toFixed(0)}%)
+                            </span>
+                          </div>
+                          {jev.bankReference && (
+                            <span className="font-mono text-[11px] text-sky-300">
+                              {jev.bankReference}
+                            </span>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+
+                {/* Email delivery */}
+                <div
+                  className="admin-squircle-card space-y-2.5 border p-4"
+                  style={{ background: "#0f0f0f", borderColor: "#222" }}
+                >
+                  <h3 className="text-[11px] font-medium uppercase tracking-wider text-[#666]">
+                    Email notifications
+                  </h3>
+                  {selectedOrder.paymentEmails.length === 0 ? (
+                    <p className="text-[12px] text-[#666]">
+                      No confirmation or update emails sent yet.
+                    </p>
+                  ) : (
+                    <div className="space-y-2">
+                      {selectedOrder.paymentEmails.map((email) => (
+                        <div
+                          key={email.kind}
+                          className="admin-squircle-sm flex flex-wrap items-center justify-between gap-2 border border-[#1e1e1e] bg-[#141414] px-3 py-2 text-[12px]"
+                        >
+                          <div className="flex items-center gap-2">
+                            <span className="font-medium text-[#e5e5e5]">
+                              {email.kind}
+                            </span>
+                            <Badge
+                              variant={
+                                email.status === "FAILED"
+                                  ? "destructive"
+                                  : email.status === "SENT"
+                                    ? "success"
+                                    : "warning"
+                              }
+                            >
+                              {email.status}
+                            </Badge>
+                            <span className="text-[11px] text-[#666]">
+                              ({email.attempts} tr
+                              {email.attempts === 1 ? "y" : "ies"})
+                            </span>
+                          </div>
+                          {email.status === "FAILED" && (
+                            <button
+                              type="button"
+                              className={secondaryButtonClass}
+                              disabled={Boolean(busy)}
+                              onClick={() =>
+                                void runAction(async () => {
+                                  const result = await post(
+                                    "/api/breeze-admin/payments",
+                                    {
+                                      action: "retryEmail",
+                                      token: selectedOrder.token,
+                                      kind: email.kind,
+                                    }
+                                  );
+                                  setNotice({
+                                    variant: result.emailSent
+                                      ? "success"
+                                      : "warning",
+                                    title: result.emailSent
+                                      ? "Email sent"
+                                      : "Email failed",
+                                    message: result.emailSent
+                                      ? "Confirmation email delivered."
+                                      : result.emailError ||
+                                        "Could not send email.",
+                                  });
+                                  await reload();
+                                })
+                              }
+                            >
+                              Resend email
+                            </button>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  )}
                 </div>
-              )}
-          </div>
+
+                {/* Activity log */}
+                <div
+                  className="admin-squircle-card space-y-2.5 border p-4"
+                  style={{ background: "#0f0f0f", borderColor: "#222" }}
+                >
+                  <h3 className="text-[11px] font-medium uppercase tracking-wider text-[#666]">
+                    Activity log
+                  </h3>
+                  {selectedOrder.paymentAudits.length === 0 ? (
+                    <p className="text-[12px] text-[#666]">
+                      No activity logged yet.
+                    </p>
+                  ) : (
+                    <ul className="space-y-1.5 text-[12px]">
+                      {selectedOrder.paymentAudits.map((audit, index) => (
+                        <li
+                          key={index}
+                          className="flex flex-wrap items-center justify-between gap-2 border-b border-[#1a1a1a] pb-1.5 last:border-b-0 last:pb-0"
+                        >
+                          <span className="font-mono text-[11px] text-[#ccc]">
+                            {audit.action}
+                          </span>
+                          <span className="text-[11px] text-[#666]">
+                            {new Date(audit.createdAt).toLocaleString("en-IN")}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              </div>
+
+              <SheetFooter
+                className="flex-row flex-wrap items-center justify-between gap-2 px-5 py-3.5"
+                style={{
+                  background: "rgba(15, 15, 15, 0.7)",
+                  borderTop: "1px solid #1e1e1e",
+                }}
+              >
+                <Link
+                  className={secondaryButtonClass}
+                  title="Open the payment & QR status page the student sees"
+                  href={
+                    previewOnly
+                      ? "/payments/preview"
+                      : `/checkout?token=${selectedOrder.token}`
+                  }
+                >
+                  Student payment page
+                </Link>
+                <div className="flex flex-wrap items-center gap-2">
+                  {selectedOrder.approved && !previewOnly && (
+                    <Link
+                      className={primaryButtonClass}
+                      href={`/reciept/${selectedOrder.token}`}
+                    >
+                      View receipt
+                    </Link>
+                  )}
+                  {!selectedOrder.approved &&
+                    !selectedOrder.rejected &&
+                    !previewOnly && (
+                      <Link
+                        className={secondaryButtonClass}
+                        href="/admin/breeze-admin"
+                      >
+                        Review payment proof
+                      </Link>
+                    )}
+                </div>
+              </SheetFooter>
+            </>
+          )}
         </SheetContent>
       </Sheet>
 
@@ -1988,7 +2178,7 @@ export default function PaymentsDashboard({
               className="mt-0.5 text-[12px]"
               style={{ color: "#666" }}
             >
-              Saved accounts stay inactive until you enable them for new orders.
+              Saved accounts start paused until you set one as active.
             </DialogDescription>
           </DialogHeader>
 
@@ -2004,11 +2194,15 @@ export default function PaymentsDashboard({
 
               <div className="grid gap-3.5 sm:grid-cols-2">
                 {[
-                  ["label", "Account label", "Festival collection A"],
+                  ["label", "Account nickname", "Festival collection A"],
                   ["bankName", "Bank name", "Receiving bank"],
                   ["accountLast4", "Last 4 digits", "1234"],
-                  ["upiId", "Receiving UPI ID", "recipient@bank"],
-                  ["payeeName", "UPI payee name", "Account holder name"],
+                  ["upiId", "UPI ID", "recipient@bank"],
+                  [
+                    "payeeName",
+                    "Account holder name (as shown on UPI)",
+                    "Account holder name",
+                  ],
                 ].map(([name, label, placeholder]) => (
                   <label
                     key={name}
@@ -2082,19 +2276,20 @@ export default function PaymentsDashboard({
               className="text-[15px] font-semibold"
               style={{ color: "#e5e5e5" }}
             >
-              Confirm order-note test
+              Allow automatic note matching?
             </AlertDialogTitle>
             <AlertDialogDescription
               className="mt-1 text-[12px] leading-relaxed"
               style={{ color: "#888" }}
             >
-              Have you checked a real payment from each supported UPI app and
-              found its COMPLETE Breeze order reference in{" "}
+              Before turning this on, check a real UPI payment on{" "}
               <strong style={{ color: "#e5e5e5" }}>
                 {verifyNotesTarget?.label}
               </strong>
-              &apos;s bank statement? Enabling this allows automatic order-note
-              matching.
+              &apos;s bank statement from PhonePe, GPay, Paytm, and BHIM. Only
+              enable this if the full Breeze order code (BZ27…) appears in the
+              statement description. Otherwise keep it off so orders match by
+              UTR number.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter
@@ -2121,7 +2316,7 @@ export default function PaymentsDashboard({
                 if (target) void accountAction(target, "verifyNotes");
               }}
             >
-              Confirm note test
+              Enable auto note matching
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
