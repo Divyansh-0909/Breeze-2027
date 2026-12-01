@@ -1,10 +1,11 @@
 import { prisma } from "@/lib/prisma";
+import { reviewLabelsFor } from "@/lib/payments/review-labels";
 import TransactionTable, { type TransactionTab } from "./transaction-table";
 import { DatabaseConnectingAlert } from "@/components/breeze-admin/AdminStatusStates";
 
 function parseInitialTab(tab?: string): TransactionTab {
-  if (tab === "pending" || tab === "rejected") return tab;
-  return "approved";
+  if (tab === "approved" || tab === "rejected") return tab;
+  return "pending";
 }
 
 export default async function Page({
@@ -15,6 +16,15 @@ export default async function Page({
   try {
     const resolvedSearchParams = searchParams ? await searchParams : undefined;
     const initialTab = parseInitialTab(resolvedSearchParams?.tab);
+    const transactionInclude = {
+      paymentAccount: { select: { label: true } },
+      paymentEmails: { select: { kind: true, status: true, attempts: true } },
+      paymentAudits: {
+        orderBy: { createdAt: "desc" as const },
+        take: 5,
+        select: { action: true, createdAt: true },
+      },
+    };
 
     const [
       merchItemsArray,
@@ -30,16 +40,36 @@ export default async function Page({
           approved: false,
           rejected: false,
         },
+        orderBy: { created_at: "desc" },
+        include: transactionInclude,
       }),
       prisma.submittedTransaction.findMany({
         where: { approved: true },
         orderBy: { created_at: "desc" },
+        include: transactionInclude,
       }),
       prisma.submittedTransaction.findMany({
         where: { rejected: true },
         orderBy: { created_at: "desc" },
+        include: transactionInclude,
       }),
     ]);
+
+    const jevLabels = await reviewLabelsFor([
+      ...pendingTransactions,
+      ...approvedTransactions,
+      ...rejectedTransactions,
+    ]).catch(() => new Map());
+
+    const withLabels = <T extends { token: string }>(items: T[]) =>
+      items.map((item) => ({
+        ...item,
+        jevLabels: jevLabels.get(item.token) || [],
+      }));
+
+    const pendingWithLabels = withLabels(pendingTransactions);
+    const approvedWithLabels = withLabels(approvedTransactions);
+    const rejectedWithLabels = withLabels(rejectedTransactions);
 
     const merchItems = new Map(
       merchItemsArray.map((item) => {
@@ -97,9 +127,9 @@ export default async function Page({
 
         {/* Tabs */}
         <TransactionTable
-          pendingTransactions={pendingTransactions}
-          approvedTransactions={approvedTransactions}
-          rejectedTransactions={rejectedTransactions}
+          pendingTransactions={pendingWithLabels}
+          approvedTransactions={approvedWithLabels}
+          rejectedTransactions={rejectedWithLabels}
           initialTab={initialTab}
           eventMap={eventItems}
           merchMap={merchItems}

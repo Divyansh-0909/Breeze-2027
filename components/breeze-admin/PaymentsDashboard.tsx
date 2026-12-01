@@ -33,7 +33,12 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { Badge, type BadgeProps } from "@/components/ui/badge";
+import { Badge } from "@/components/ui/badge";
+import {
+  OrderDetailsSheet,
+  orderStatusBadge,
+  type OrderDetailsRecord,
+} from "@/components/breeze-admin/OrderDetailsSheet";
 import {
   Combobox,
   ComboboxContent,
@@ -80,29 +85,7 @@ type Account = {
   noteMatchingVerified: boolean;
   _count?: { transactions: number };
 };
-type Order = {
-  token: string;
-  name: string;
-  email: string;
-  amount: string;
-  paymentReference: string;
-  paymentStatus: string;
-  paymentReviewReason?: string;
-  claimedBankReference?: string;
-  bankReference?: string;
-  approved: boolean;
-  rejected: boolean;
-  paymentAccountId?: string | null;
-  paymentAccount?: { label: string };
-  paymentEmails: { kind: string; status: string; attempts: number }[];
-  paymentAudits: { action: string; createdAt: string }[];
-  jevLabels?: {
-    label: string;
-    confidence: number;
-    model?: string | null;
-    bankReference: string | null;
-  }[];
-};
+type Order = OrderDetailsRecord;
 type Draft = {
   statementId: string;
   accountId: string;
@@ -191,30 +174,6 @@ const sampleOrder: Order = {
   paymentEmails: [],
   paymentAudits: [],
 };
-
-function orderStatusBadge(order: Order): {
-  variant: NonNullable<BadgeProps["variant"]>;
-  label: string;
-} {
-  if (order.rejected) return { variant: "destructive", label: "Rejected" };
-  if (
-    order.paymentStatus === "APPROVED_REVIEW_REQUIRED" ||
-    order.paymentStatus === "NEEDS_REVIEW"
-  ) {
-    return { variant: "warning", label: "Needs review" };
-  }
-  if (order.approved || order.paymentStatus === "APPROVED") {
-    return { variant: "success", label: "Approved" };
-  }
-  if (order.paymentStatus === "AWAITING_STATEMENT") {
-    return { variant: "info", label: "Waiting for statement" };
-  }
-  const readable = order.paymentStatus.replaceAll("_", " ").toLowerCase();
-  return {
-    variant: "secondary",
-    label: readable.charAt(0).toUpperCase() + readable.slice(1),
-  };
-}
 
 export default function PaymentsDashboard({
   previewOnly = false,
@@ -1930,302 +1889,30 @@ export default function PaymentsDashboard({
         </SheetContent>
       </Sheet>
 
-      {/* Sheet: Order details (emails, bank ref, Clef/Jev labels, audits) */}
-      <Sheet
-        open={Boolean(selectedOrder)}
-        onOpenChange={(open) => {
-          if (!open) setSelectedOrderToken(null);
-        }}
-      >
-        <SheetContent
-          side="right"
-          className="admin-squircle-sheet-right flex w-full flex-col gap-0 border-l border-[#1e1e1e] bg-[#141414] p-0 text-[#e5e5e5] sm:max-w-[560px]"
-        >
-          {selectedOrder && (
-            <>
-              <SheetHeader
-                className="px-5 py-4 pr-12"
-                style={{ borderBottom: "1px solid #1e1e1e" }}
-              >
-                <div className="flex flex-wrap items-center gap-2">
-                  <SheetTitle
-                    className="font-mono text-[15px]"
-                    style={{ color: "#e5e5e5" }}
-                  >
-                    {selectedOrder.paymentReference || "Legacy order"}
-                  </SheetTitle>
-                  <Badge variant={orderStatusBadge(selectedOrder).variant}>
-                    {orderStatusBadge(selectedOrder).label}
-                  </Badge>
-                </div>
-                <SheetDescription style={{ color: "#666" }}>
-                  {selectedOrder.name} · ₹{selectedOrder.amount}
-                </SheetDescription>
-              </SheetHeader>
-
-              <div className="flex-1 space-y-4 overflow-y-auto overflow-x-hidden p-5">
-                {/* Customer & payment summary */}
-                <div
-                  className="admin-squircle-card space-y-2.5 border p-4 text-[12px]"
-                  style={{ background: "#0f0f0f", borderColor: "#222" }}
-                >
-                  <h3 className="text-[11px] font-medium uppercase tracking-wider text-[#666]">
-                    Payment summary
-                  </h3>
-                  <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-                    <div>
-                      <p className="text-[11px] text-[#666]">Student name</p>
-                      <p className="mt-0.5 font-medium text-[#e5e5e5]">
-                        {selectedOrder.name}
-                      </p>
-                    </div>
-                    <div>
-                      <p className="text-[11px] text-[#666]">Student email</p>
-                      <p className="mt-0.5 break-all text-[#ccc]">
-                        {selectedOrder.email}
-                      </p>
-                    </div>
-                    <div>
-                      <p className="text-[11px] text-[#666]">
-                        Paid to account
-                      </p>
-                      <p className="mt-0.5 text-[#ccc]">
-                        {selectedOrder.paymentAccount?.label ||
-                          "Legacy account"}
-                      </p>
-                    </div>
-                    <div>
-                      <p className="text-[11px] text-[#666]">Amount</p>
-                      <p
-                        className="mt-0.5 font-medium"
-                        style={{
-                          color: selectedOrder.approved ? "#34d399" : "#e5e5e5",
-                        }}
-                      >
-                        ₹{selectedOrder.amount}
-                      </p>
-                    </div>
-                    <div>
-                      <p className="text-[11px] text-[#666]">
-                        UTR / Bank reference
-                      </p>
-                      <p className="mt-0.5 break-all font-mono text-[11px] text-[#ccc]">
-                        {selectedOrder.bankReference ||
-                          selectedOrder.claimedBankReference ||
-                          "Not entered yet"}
-                      </p>
-                    </div>
-                    <div>
-                      <p className="text-[11px] text-[#666]">Order link ID</p>
-                      <p className="mt-0.5 break-all font-mono text-[11px] text-[#777]">
-                        {selectedOrder.token}
-                      </p>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Review reason & Clef/Jev advisory labels */}
-                {(selectedOrder.paymentReviewReason ||
-                  (selectedOrder.jevLabels &&
-                    selectedOrder.jevLabels.length > 0)) && (
-                  <div
-                    className="admin-squircle-card space-y-2 border p-4"
-                    style={{ background: "#0f0f0f", borderColor: "#222" }}
-                  >
-                    <h3 className="text-[11px] font-medium uppercase tracking-wider text-[#666]">
-                      Review notes &amp; AI suggestions
-                    </h3>
-                    {selectedOrder.paymentReviewReason && (
-                      <Alert variant="warning">
-                        <AlertTriangle />
-                        <AlertTitle>Needs manual check</AlertTitle>
-                        <AlertDescription>
-                          {selectedOrder.paymentReviewReason}
-                        </AlertDescription>
-                      </Alert>
-                    )}
-                    {selectedOrder.jevLabels?.map((jev, index) => {
-                      const labeler = jev.model?.startsWith("cloudflare:")
-                        ? "Clef"
-                        : "Jev";
-                      return (
-                        <div
-                          key={index}
-                          className="admin-squircle-sm flex flex-wrap items-center justify-between gap-2 border border-sky-500/20 bg-sky-500/5 px-3 py-2 text-[12px]"
-                          title={`${labeler} suggestion only${jev.model ? ` (${jev.model})` : ""}. It never approves or rejects an order.`}
-                        >
-                          <div className="flex items-center gap-2 text-sky-200">
-                            <Badge variant="info">{labeler}</Badge>
-                            <span className="font-semibold">{jev.label}</span>
-                            <span className="text-sky-300/80">
-                              ({(jev.confidence * 100).toFixed(0)}%)
-                            </span>
-                          </div>
-                          {jev.bankReference && (
-                            <span className="font-mono text-[11px] text-sky-300">
-                              {jev.bankReference}
-                            </span>
-                          )}
-                        </div>
-                      );
-                    })}
-                  </div>
-                )}
-
-                {/* Email delivery */}
-                <div
-                  className="admin-squircle-card space-y-2.5 border p-4"
-                  style={{ background: "#0f0f0f", borderColor: "#222" }}
-                >
-                  <h3 className="text-[11px] font-medium uppercase tracking-wider text-[#666]">
-                    Email notifications
-                  </h3>
-                  {selectedOrder.paymentEmails.length === 0 ? (
-                    <p className="text-[12px] text-[#666]">
-                      No confirmation or update emails sent yet.
-                    </p>
-                  ) : (
-                    <div className="space-y-2">
-                      {selectedOrder.paymentEmails.map((email) => (
-                        <div
-                          key={email.kind}
-                          className="admin-squircle-sm flex flex-wrap items-center justify-between gap-2 border border-[#1e1e1e] bg-[#141414] px-3 py-2 text-[12px]"
-                        >
-                          <div className="flex items-center gap-2">
-                            <span className="font-medium text-[#e5e5e5]">
-                              {email.kind}
-                            </span>
-                            <Badge
-                              variant={
-                                email.status === "FAILED"
-                                  ? "destructive"
-                                  : email.status === "SENT"
-                                    ? "success"
-                                    : "warning"
-                              }
-                            >
-                              {email.status}
-                            </Badge>
-                            <span className="text-[11px] text-[#666]">
-                              ({email.attempts} tr
-                              {email.attempts === 1 ? "y" : "ies"})
-                            </span>
-                          </div>
-                          {email.status === "FAILED" && (
-                            <button
-                              type="button"
-                              className={secondaryButtonClass}
-                              disabled={Boolean(busy)}
-                              onClick={() =>
-                                void runAction(async () => {
-                                  const result = await post(
-                                    "/api/breeze-admin/payments",
-                                    {
-                                      action: "retryEmail",
-                                      token: selectedOrder.token,
-                                      kind: email.kind,
-                                    }
-                                  );
-                                  setNotice({
-                                    variant: result.emailSent
-                                      ? "success"
-                                      : "warning",
-                                    title: result.emailSent
-                                      ? "Email sent"
-                                      : "Email failed",
-                                    message: result.emailSent
-                                      ? "Confirmation email delivered."
-                                      : result.emailError ||
-                                        "Could not send email.",
-                                  });
-                                  await reload();
-                                })
-                              }
-                            >
-                              Resend email
-                            </button>
-                          )}
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </div>
-
-                {/* Activity log */}
-                <div
-                  className="admin-squircle-card space-y-2.5 border p-4"
-                  style={{ background: "#0f0f0f", borderColor: "#222" }}
-                >
-                  <h3 className="text-[11px] font-medium uppercase tracking-wider text-[#666]">
-                    Activity log
-                  </h3>
-                  {selectedOrder.paymentAudits.length === 0 ? (
-                    <p className="text-[12px] text-[#666]">
-                      No activity logged yet.
-                    </p>
-                  ) : (
-                    <ul className="space-y-1.5 text-[12px]">
-                      {selectedOrder.paymentAudits.map((audit, index) => (
-                        <li
-                          key={index}
-                          className="flex flex-wrap items-center justify-between gap-2 border-b border-[#1a1a1a] pb-1.5 last:border-b-0 last:pb-0"
-                        >
-                          <span className="font-mono text-[11px] text-[#ccc]">
-                            {audit.action}
-                          </span>
-                          <span className="text-[11px] text-[#666]">
-                            {new Date(audit.createdAt).toLocaleString("en-IN")}
-                          </span>
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                </div>
-              </div>
-
-              <SheetFooter
-                className="flex-row flex-wrap items-center justify-between gap-2 px-5 py-3.5"
-                style={{
-                  background: "rgba(15, 15, 15, 0.7)",
-                  borderTop: "1px solid #1e1e1e",
-                }}
-              >
-                <Link
-                  className={secondaryButtonClass}
-                  title="Open the payment & QR status page the student sees"
-                  href={
-                    previewOnly
-                      ? "/payments/preview"
-                      : `/checkout?token=${selectedOrder.token}`
-                  }
-                >
-                  Student payment page
-                </Link>
-                <div className="flex flex-wrap items-center gap-2">
-                  {selectedOrder.approved && !previewOnly && (
-                    <Link
-                      className={primaryButtonClass}
-                      href={`/reciept/${selectedOrder.token}`}
-                    >
-                      View receipt
-                    </Link>
-                  )}
-                  {!selectedOrder.approved &&
-                    !selectedOrder.rejected &&
-                    !previewOnly && (
-                      <Link
-                        className={secondaryButtonClass}
-                        href="/admin/breeze-admin?tab=pending"
-                      >
-                        Review payment proof
-                      </Link>
-                    )}
-                </div>
-              </SheetFooter>
-            </>
-          )}
-        </SheetContent>
-      </Sheet>
+      {/* Sheet: Order details (summary, inline proof, bank ref, Clef/Jev labels, emails, audits) */}
+      <OrderDetailsSheet
+        order={selectedOrder}
+        onClose={() => setSelectedOrderToken(null)}
+        previewOnly={previewOnly}
+        busy={Boolean(busy)}
+        onRetryEmail={(token, kind) =>
+          void runAction(async () => {
+            const result = await post("/api/breeze-admin/payments", {
+              action: "retryEmail",
+              token,
+              kind,
+            });
+            setNotice({
+              variant: result.emailSent ? "success" : "warning",
+              title: result.emailSent ? "Email sent" : "Email failed",
+              message: result.emailSent
+                ? "Confirmation email delivered."
+                : result.emailError || "Could not send email.",
+            });
+            await reload();
+          })
+        }
+      />
 
       {/* Dialog: Add receiving account */}
       <Dialog

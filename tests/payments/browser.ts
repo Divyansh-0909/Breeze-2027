@@ -57,6 +57,8 @@ async function main() {
     await page.getByRole("button", { name: /Open details for BZ27ABCDEFGHJK/ }).click();
     await page.getByRole("dialog", { name: /BZ27ABCDEFGHJK/ }).waitFor();
     await page.getByText("student@example.invalid", { exact: true }).waitFor();
+    await page.getByRole("heading", { name: "Payment proof" }).waitFor();
+    assert.equal(await page.getByRole("link", { name: "Review payment proof" }).count(), 0);
     await page.getByRole("button", { name: "Close" }).click();
     await page.getByRole("button", { name: "Add receiving account" }).click();
     await page.getByRole("dialog", { name: "Add receiving account" }).waitFor();
