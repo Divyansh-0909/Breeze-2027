@@ -19,29 +19,41 @@ import {
 } from "@/components/ui/sheet";
 import { Textarea } from "@/components/ui/textarea";
 import { EventItem, Roles } from "@prisma/client";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { updateEvent } from "./actions";
 import { useRouter } from "next/navigation";
 import { AlertCircle, Loader2 } from "lucide-react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import {
+  duplicateEventErrorMessage,
+  type EventNameEntry,
+  hasDuplicateEventName,
+  MAX_EVENT_PRICE,
+  validateEventSubmission,
+} from "@/lib/events/validation";
 
 export function EditEventDialog({
   event,
+  existingEvents = [],
   open,
   onOpenChange,
   curr_club,
 }: {
   event: EventItem | null;
+  existingEvents?: EventNameEntry[];
   open: boolean;
   curr_club: Roles;
   onOpenChange: (open: boolean) => void;
 }) {
   const [eventData, setEventData] = useState<EventItem | null>(null);
+  const [eventName, setEventName] = useState("");
   const [isMultiDay, setIsMultiDay] = useState(false);
   const [hasPairPricing, setHasPairPricing] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState("");
+  const [errorField, setErrorField] = useState<string | null>(null);
   const [formSession, setFormSession] = useState(0);
+  const scrollBodyRef = useRef<HTMLDivElement>(null);
   const router = useRouter();
 
   useEffect(() => {
@@ -51,13 +63,34 @@ export function EditEventDialog({
     }
     setEventData(event);
     if (open) {
+      setEventName(event.event_name);
       setIsMultiDay(!!event.event_end_date);
       setHasPairPricing(!!event.event_pair_price);
       setError("");
+      setErrorField(null);
       setIsSubmitting(false);
       setFormSession((n) => n + 1);
     }
   }, [event, open]);
+
+  const isDuplicateName = useMemo(
+    () =>
+      Boolean(eventData) &&
+      hasDuplicateEventName(eventName, existingEvents, eventData?.event_name, eventData?.id),
+    [eventName, existingEvents, eventData]
+  );
+
+  const duplicateNameHint = isDuplicateName
+    ? duplicateEventErrorMessage(eventName)
+    : errorField === "event_name"
+      ? error
+      : "";
+
+  function showFormError(message: string, field: string | null = null) {
+    setError(message);
+    setErrorField(field);
+    scrollBodyRef.current?.scrollTo({ top: 0, behavior: "smooth" });
+  }
 
   const inputStyle = {
     background: "#0a0a0a",
@@ -93,26 +126,40 @@ export function EditEventDialog({
               onSubmit={async (e) => {
                 e.preventDefault();
                 if (isSubmitting) return;
-                setIsSubmitting(true);
                 setError("");
+                setErrorField(null);
+
+                const formData = new FormData(e.currentTarget);
+                formData.set("event_name", eventName);
+
+                const clientCheck = validateEventSubmission(formData, {
+                  existingEventNames: existingEvents,
+                  currentOriginalName: eventData.event_name,
+                  currentEventId: eventData.id,
+                });
+                if (!clientCheck.success) {
+                  showFormError(clientCheck.error, clientCheck.field ?? null);
+                  return;
+                }
+
+                setIsSubmitting(true);
                 try {
-                  const formData = new FormData(e.target as HTMLFormElement);
                   const result = await updateEvent(eventData.id, formData);
                   if (result.success) {
                     router.refresh();
                     onOpenChange(false);
                   } else {
-                    setError(result.error || "Failed to update event");
+                    showFormError(result.error || "Failed to update event", result.field ?? null);
                   }
                 } catch {
-                  setError("An unexpected error occurred");
+                  showFormError("An unexpected error occurred");
                 } finally {
                   setIsSubmitting(false);
                 }
               }}
               className="flex min-h-0 flex-1 flex-col"
             >
-              <div className="flex-1 space-y-3 overflow-y-auto overflow-x-hidden p-3 sm:space-y-4 sm:p-5">
+              <div ref={scrollBodyRef} className="flex-1 space-y-3 overflow-y-auto overflow-x-hidden p-3 sm:space-y-4 sm:p-5">
                 {error && (
                   <Alert variant="destructive">
                     <AlertCircle />
@@ -125,16 +172,35 @@ export function EditEventDialog({
 
                 <div className="space-y-1.5">
                   <Label className="text-[12px] font-medium" style={{ color: "#888" }} htmlFor="event_name">
-                    Event Name
+                    Event Name <span style={{ color: "#f87171" }}>*</span>
                   </Label>
                   <Input
                     id="event_name"
                     name="event_name"
-                    defaultValue={eventData.event_name}
+                    value={eventName}
+                    required
+                    aria-invalid={isDuplicateName || errorField === "event_name"}
+                    onChange={(e) => {
+                      setEventName(e.target.value);
+                      if (errorField === "event_name") {
+                        setError("");
+                        setErrorField(null);
+                      }
+                    }}
                     disabled={isSubmitting}
                     className="admin-squircle-sm h-8 text-[13px]"
-                    style={inputStyle}
+                    style={{
+                      ...inputStyle,
+                      ...(isDuplicateName || errorField === "event_name"
+                        ? { border: "1px solid #f87171" }
+                        : {}),
+                    }}
                   />
+                  {duplicateNameHint && (
+                    <p role="alert" className="text-[11px] font-medium" style={{ color: "#f87171" }}>
+                      {duplicateNameHint}
+                    </p>
+                  )}
                 </div>
 
                 <div className="space-y-1.5">
@@ -161,6 +227,8 @@ export function EditEventDialog({
                       id="event_price"
                       name="event_price"
                       type="number"
+                      min={0}
+                      max={MAX_EVENT_PRICE}
                       defaultValue={eventData.event_price}
                       disabled={isSubmitting}
                       className="admin-squircle-sm h-8 text-[13px]"
@@ -252,6 +320,8 @@ export function EditEventDialog({
                       <Input
                         name="event_pair_price"
                         type="number"
+                        min={0}
+                        max={MAX_EVENT_PRICE}
                         defaultValue={eventData.event_pair_price || ""}
                         disabled={isSubmitting}
                         className="admin-squircle-sm h-8 text-[13px]"
@@ -295,9 +365,12 @@ export function EditEventDialog({
                 </Button>
                 <Button
                   type="submit"
-                  disabled={isSubmitting}
+                  disabled={isSubmitting || isDuplicateName}
                   className="admin-squircle-sm h-8 flex-1 cursor-pointer text-[13px] font-medium"
-                  style={{ background: "#e5e5e5", color: "#0a0a0a" }}
+                  style={{
+                    background: isSubmitting || isDuplicateName ? "#555" : "#e5e5e5",
+                    color: isSubmitting || isDuplicateName ? "#888" : "#0a0a0a",
+                  }}
                 >
                   {isSubmitting ? (
                     <span className="flex items-center gap-2">

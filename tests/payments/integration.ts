@@ -396,6 +396,17 @@ async function main() {
     });
     console.log("PASS: trg_prevent_duplicate_event_registration is installed on fresh Postgres and blocks same-event duplicates while allowing other events");
 
+    // 6. EventItem duplicate-name schema constraint check (exact + trimmed/case-insensitive).
+    await assert.rejects(
+      prisma.eventItem.create({ data: { id: randomUUID(), event_name: "Integration event", event_price: 800 } }),
+      /Unique constraint/
+    );
+    await assert.rejects(
+      prisma.eventItem.create({ data: { id: randomUUID(), event_name: "  INTEGRATION EVENT ", event_price: 800 } }),
+      /23505|Unique constraint|EventItem_event_name_normalized_key/
+    );
+    console.log("PASS: EventItem schema rejects exact, trimmed, and case-insensitive duplicate event names");
+
     console.log("All isolated PostgreSQL payment integration checks passed. No live database or API keys were used.");
   } finally { if (prisma) await prisma.$disconnect(); await database.stop(); }
 }

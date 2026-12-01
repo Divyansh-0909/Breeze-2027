@@ -278,6 +278,7 @@ export default function EventsTable({
 
       <EditEventDialog
         event={selectedEvent}
+        existingEvents={allEvents.map((e) => ({ id: e.id, event_name: e.event_name }))}
         open={dialogOpen}
         onOpenChange={setDialogOpen}
         onDelete={(event) => {

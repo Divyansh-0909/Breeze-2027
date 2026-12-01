@@ -32,6 +32,7 @@ export default async function Page() {
       ...dbClubs.map((c) => c.club_name),
       ...existingOrgs,
     ]);
+    const existingEventNames = allEvents.map((e) => e.event_name);
 
   return (
     <div className="px-3 py-4 sm:px-8 sm:py-6 max-w-[1200px]">
@@ -45,7 +46,7 @@ export default async function Page() {
             Manage all events across clubs
           </p>
         </div>
-        <AddEvent clubs={uniqueClubs} />
+        <AddEvent clubs={uniqueClubs} existingEventNames={existingEventNames} />
       </div>
 
       {/* Stats */}

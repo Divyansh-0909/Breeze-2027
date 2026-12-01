@@ -23,12 +23,18 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { useState, useMemo } from "react";
+import { useState, useMemo, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { format } from "date-fns";
 import { createEvent } from "./actions";
 import { AlertCircle, Plus, Loader2, Eye, X } from "lucide-react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import {
+  duplicateEventErrorMessage,
+  hasDuplicateEventName,
+  MAX_EVENT_PRICE,
+  validateEventSubmission,
+} from "@/lib/events/validation";
 
 interface Club {
   id: string;
@@ -36,9 +42,16 @@ interface Club {
   label?: string;
 }
 
-export default function AddEvent({ clubs }: { clubs: Club[] }) {
+export default function AddEvent({
+  clubs,
+  existingEventNames = [],
+}: {
+  clubs: Club[];
+  existingEventNames?: string[];
+}) {
   const [open, setOpen] = useState(false);
   const [error, setError] = useState("");
+  const [errorField, setErrorField] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isMultiDay, setIsMultiDay] = useState(false);
   const [hasPairPricing, setHasPairPricing] = useState(false);
@@ -54,28 +67,73 @@ export default function AddEvent({ clubs }: { clubs: Club[] }) {
   const [posterFile, setPosterFile] = useState<File | null>(null);
   const [posterPreviewUrl, setPosterPreviewUrl] = useState<string | null>(null);
   const [showPosterPreview, setShowPosterPreview] = useState(false);
+  const scrollBodyRef = useRef<HTMLDivElement>(null);
   const router = useRouter();
 
   const MAX_FILE_SIZE = 4 * 1024 * 1024;
   const validateFileSize = (file: File) => file.size <= MAX_FILE_SIZE;
-  const formatDate = (dateString: string) => format(new Date(dateString), "MMM do yyyy");
+  const formatDate = (dateString: string) => {
+    const parsed = new Date(dateString);
+    return Number.isNaN(parsed.getTime()) ? "" : format(parsed, "MMM do yyyy");
+  };
 
-  // Form validation - all required fields must be filled
+  const isDuplicateName = useMemo(
+    () => hasDuplicateEventName(eventName, existingEventNames),
+    [eventName, existingEventNames]
+  );
+
+  const duplicateNameHint = isDuplicateName ? duplicateEventErrorMessage(eventName) : "";
+  const isPriceInvalid =
+    eventPrice.trim() !== "" &&
+    (!Number.isInteger(Number(eventPrice)) ||
+      Number(eventPrice) < 0 ||
+      Number(eventPrice) > MAX_EVENT_PRICE);
+  const isPairPriceInvalid =
+    hasPairPricing &&
+    eventPairPrice.trim() !== "" &&
+    (!Number.isInteger(Number(eventPairPrice)) ||
+      Number(eventPairPrice) < 0 ||
+      Number(eventPairPrice) > MAX_EVENT_PRICE);
+
+  // Form validation - all required fields must be filled and unique
   const isFormValid = useMemo(() => {
     const baseValid =
       selectedClub.trim() !== "" &&
       eventName.trim() !== "" &&
+      !isDuplicateName &&
       eventDescription.trim() !== "" &&
       eventPrice.trim() !== "" &&
+      !isPriceInvalid &&
       eventVenue.trim() !== "" &&
       eventDate.trim() !== "" &&
       posterFile !== null;
-    
+
     if (isMultiDay && eventEndDate.trim() === "") return false;
-    if (hasPairPricing && eventPairPrice.trim() === "") return false;
-    
+    if (hasPairPricing && (eventPairPrice.trim() === "" || isPairPriceInvalid)) return false;
+
     return baseValid;
-  }, [selectedClub, eventName, eventDescription, eventPrice, eventVenue, eventDate, posterFile, isMultiDay, eventEndDate, hasPairPricing, eventPairPrice]);
+  }, [
+    selectedClub,
+    eventName,
+    isDuplicateName,
+    eventDescription,
+    eventPrice,
+    isPriceInvalid,
+    eventVenue,
+    eventDate,
+    posterFile,
+    isMultiDay,
+    eventEndDate,
+    hasPairPricing,
+    eventPairPrice,
+    isPairPriceInvalid,
+  ]);
+
+  function showFormError(message: string, field: string | null = null) {
+    setError(message);
+    setErrorField(field);
+    scrollBodyRef.current?.scrollTo({ top: 0, behavior: "smooth" });
+  }
 
   function resetForm() {
     setSelectedClub("");
@@ -93,42 +151,59 @@ export default function AddEvent({ clubs }: { clubs: Club[] }) {
     setIsMultiDay(false);
     setHasPairPricing(false);
     setError("");
+    setErrorField(null);
   }
 
-  async function handleSubmit(formData: FormData) {
-    if (isSubmitting || !isFormValid) return;
-    setIsSubmitting(true);
+  async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (isSubmitting) return;
     setError("");
+    setErrorField(null);
 
+    if (!posterFile || posterFile.size === 0) {
+      showFormError("Please upload an event poster.");
+      return;
+    }
+    if (!validateFileSize(posterFile)) {
+      showFormError("Image size must be less than 4MB.");
+      return;
+    }
+    if (!selectedClub.trim()) {
+      showFormError("Please select an organizing club.");
+      return;
+    }
+
+    const rawForm = new FormData(event.currentTarget);
+    const formattedDate = formatDate(eventDate);
+    const formattedEndDate = isMultiDay && eventEndDate ? formatDate(eventEndDate) : null;
+
+    const modifiedFormData = new FormData();
+    rawForm.forEach((value, key) => {
+      if (key === "event_date") modifiedFormData.append(key, formattedDate);
+      else if (key === "event_end_date" && formattedEndDate) modifiedFormData.append(key, formattedEndDate);
+      else modifiedFormData.append(key, value);
+    });
+    modifiedFormData.set("event_org", selectedClub);
+    modifiedFormData.set("event_type", eventType);
+
+    const clientCheck = validateEventSubmission(modifiedFormData, { existingEventNames });
+    if (!clientCheck.success) {
+      showFormError(clientCheck.error, clientCheck.field ?? null);
+      return;
+    }
+
+    setIsSubmitting(true);
     try {
-      if (!posterFile || posterFile.size === 0) { setError("Please upload an event poster"); return; }
-      if (!validateFileSize(posterFile)) { setError("Image size must be less than 4MB"); return; }
-      if (!selectedClub) { setError("Please select a club"); return; }
-
-      const rawDate = formData.get("event_date") as string;
-      const formattedDate = formatDate(rawDate);
-      const rawEndDate = formData.get("event_end_date") as string;
-      const formattedEndDate = rawEndDate ? formatDate(rawEndDate) : null;
-
-      const modifiedFormData = new FormData();
-      formData.forEach((value, key) => {
-        if (key === "event_date") modifiedFormData.append(key, formattedDate);
-        else if (key === "event_end_date" && formattedEndDate) modifiedFormData.append(key, formattedEndDate);
-        else modifiedFormData.append(key, value);
-      });
-      modifiedFormData.set("event_org", selectedClub);
-      modifiedFormData.set("event_type", eventType);
-
       const result = await createEvent(modifiedFormData);
       if (result.success) {
         setOpen(false);
         resetForm();
         router.refresh();
       } else {
-        setError(result.error || "An error occurred");
+        showFormError(result.error || "An error occurred", result.field ?? null);
       }
     } catch {
-      setError("An unexpected error occurred");
+      showFormError("An unexpected error occurred");
     } finally {
       setIsSubmitting(false);
     }
@@ -166,8 +241,8 @@ export default function AddEvent({ clubs }: { clubs: Club[] }) {
             </SheetDescription>
           </SheetHeader>
 
-          <form action={handleSubmit} className="flex min-h-0 flex-1 flex-col">
-            <div className="flex-1 space-y-4 overflow-y-auto overflow-x-hidden p-3.5 sm:p-5">
+          <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col">
+            <div ref={scrollBodyRef} className="flex-1 space-y-4 overflow-y-auto overflow-x-hidden p-3.5 sm:p-5">
               {error && (
                 <Alert variant="destructive">
                   <AlertCircle />
@@ -197,12 +272,29 @@ export default function AddEvent({ clubs }: { clubs: Club[] }) {
                 name="event_name"
                 placeholder="Enter event name"
                 required
+                aria-invalid={isDuplicateName || errorField === "event_name"}
                 disabled={isSubmitting}
                 value={eventName}
-                onChange={(e) => setEventName(e.target.value)}
+                onChange={(e) => {
+                  setEventName(e.target.value);
+                  if (errorField === "event_name") {
+                    setError("");
+                    setErrorField(null);
+                  }
+                }}
                 className="admin-squircle-sm h-8 text-[13px]"
-                style={inputStyle}
+                style={{
+                  ...inputStyle,
+                  ...(isDuplicateName || errorField === "event_name"
+                    ? { border: '1px solid #f87171' }
+                    : {}),
+                }}
               />
+              {duplicateNameHint && (
+                <p role="alert" className="text-[11px] font-medium" style={{ color: '#f87171' }}>
+                  {duplicateNameHint}
+                </p>
+              )}
             </div>
 
             <div className="space-y-1.5">
@@ -240,13 +332,22 @@ export default function AddEvent({ clubs }: { clubs: Club[] }) {
                   name="event_price"
                   placeholder="Enter price"
                   min="0"
+                  max={MAX_EVENT_PRICE}
                   required
                   disabled={isSubmitting}
                   value={eventPrice}
                   onChange={(e) => setEventPrice(e.target.value)}
                   className="admin-squircle-sm h-8 text-[13px]"
-                  style={inputStyle}
+                  style={{
+                    ...inputStyle,
+                    ...(isPriceInvalid ? { border: '1px solid #f87171' } : {}),
+                  }}
                 />
+                {isPriceInvalid && (
+                  <p role="alert" className="text-[11px]" style={{ color: '#f87171' }}>
+                    Enter a whole number between 0 and ₹{MAX_EVENT_PRICE.toLocaleString("en-IN")}.
+                  </p>
+                )}
               </div>
               <div className="space-y-1.5">
                 <label className="text-[12px] font-medium" style={{ color: '#888' }}>Venue <span style={{ color: '#f87171' }}>*</span></label>
@@ -312,13 +413,22 @@ export default function AddEvent({ clubs }: { clubs: Club[] }) {
                     name="event_pair_price"
                     placeholder="Enter pair price"
                     min="0"
+                    max={MAX_EVENT_PRICE}
                     required={hasPairPricing}
                     disabled={isSubmitting}
                     value={eventPairPrice}
                     onChange={(e) => setEventPairPrice(e.target.value)}
                     className="admin-squircle-sm h-8 text-[13px]"
-                    style={inputStyle}
+                    style={{
+                      ...inputStyle,
+                      ...(isPairPriceInvalid ? { border: '1px solid #f87171' } : {}),
+                    }}
                   />
+                  {isPairPriceInvalid && (
+                    <p role="alert" className="text-[11px]" style={{ color: '#f87171' }}>
+                      Enter a whole number between 0 and ₹{MAX_EVENT_PRICE.toLocaleString("en-IN")}.
+                    </p>
+                  )}
                 </div>
               )}
             </div>

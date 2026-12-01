@@ -24,33 +24,45 @@ import {
 } from "@/components/ui/sheet";
 import { Textarea } from "@/components/ui/textarea";
 import { EventItem } from "@prisma/client";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { updateEvent } from "./actions";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
 import { AlertCircle, Loader2, Eye, Trash2, X } from "lucide-react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import {
+  duplicateEventErrorMessage,
+  type EventNameEntry,
+  hasDuplicateEventName,
+  MAX_EVENT_PRICE,
+  validateEventSubmission,
+} from "@/lib/events/validation";
 
 export function EditEventDialog({
   event,
+  existingEvents = [],
   open,
   onOpenChange,
   onDelete,
 }: {
   event: EventItem | null;
+  existingEvents?: EventNameEntry[];
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onDelete?: (event: EventItem) => void;
 }) {
   const [eventData, setEventData] = useState<EventItem | null>(null);
+  const [eventName, setEventName] = useState("");
   const [isMultiDay, setIsMultiDay] = useState(false);
   const [hasPairPricing, setHasPairPricing] = useState(false);
   const [error, setError] = useState("");
+  const [errorField, setErrorField] = useState<string | null>(null);
   const [imagePreview, setImagePreview] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [showPosterPreview, setShowPosterPreview] = useState(false);
   const [posterPreviewUrl, setPosterPreviewUrl] = useState<string | null>(null);
   const [formSession, setFormSession] = useState(0);
+  const scrollBodyRef = useRef<HTMLDivElement>(null);
   const router = useRouter();
 
   const MAX_FILE_SIZE = 4 * 1024 * 1024;
@@ -63,10 +75,12 @@ export function EditEventDialog({
     }
     setEventData(event);
     if (open) {
+      setEventName(event.event_name);
       setIsMultiDay(!!event.event_end_date);
       setHasPairPricing(!!event.event_pair_price);
       setImagePreview(null);
       setError("");
+      setErrorField(null);
       setIsSubmitting(false);
       setShowPosterPreview(false);
       setPosterPreviewUrl(null);
@@ -82,7 +96,30 @@ export function EditEventDialog({
     };
   }, [imagePreview]);
 
+  const isDuplicateName = useMemo(
+    () =>
+      Boolean(eventData) &&
+      hasDuplicateEventName(eventName, existingEvents, eventData?.event_name, eventData?.id),
+    [eventName, existingEvents, eventData]
+  );
+
+  const duplicateNameHint = isDuplicateName
+    ? duplicateEventErrorMessage(eventName)
+    : errorField === "event_name"
+      ? error
+      : "";
+
+  function showFormError(message: string, field: string | null = null) {
+    setError(message);
+    setErrorField(field);
+    scrollBodyRef.current?.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
   const inputStyle = { background: "#0a0a0a", border: "1px solid #262626", color: "#e5e5e5" };
+  const fieldStyle = (fieldName: string) => ({
+    ...inputStyle,
+    ...(errorField === fieldName ? { border: "1px solid #f87171" } : {}),
+  });
   const currentPosterUrl = imagePreview || eventData?.image_url || null;
 
   return (
@@ -114,31 +151,46 @@ export function EditEventDialog({
                 onSubmit={async (e) => {
                   e.preventDefault();
                   if (isSubmitting) return;
-                  setIsSubmitting(true);
                   setError("");
+                  setErrorField(null);
+
+                  const formData = new FormData(e.currentTarget);
+                  formData.set("event_name", eventName);
+
+                  const clientCheck = validateEventSubmission(formData, {
+                    existingEventNames: existingEvents,
+                    currentOriginalName: eventData.event_name,
+                    currentEventId: eventData.id,
+                  });
+                  if (!clientCheck.success) {
+                    showFormError(clientCheck.error, clientCheck.field ?? null);
+                    return;
+                  }
+
+                  const file = formData.get("event_poster") as File;
+                  if (file && file.size > 0 && !validateFileSize(file)) {
+                    showFormError("Image size must be less than 4MB");
+                    return;
+                  }
+
+                  setIsSubmitting(true);
                   try {
-                    const formData = new FormData(e.target as HTMLFormElement);
-                    const file = formData.get("event_poster") as File;
-                    if (file && file.size > 0 && !validateFileSize(file)) {
-                      setError("Image size must be less than 4MB");
-                      return;
-                    }
                     const result = await updateEvent(eventData.id, formData);
                     if (result.success) {
                       router.refresh();
                       onOpenChange(false);
                     } else {
-                      setError(result.error || "Failed to update event");
+                      showFormError(result.error || "Failed to update event", result.field ?? null);
                     }
                   } catch {
-                    setError("An unexpected error occurred");
+                    showFormError("An unexpected error occurred");
                   } finally {
                     setIsSubmitting(false);
                   }
                 }}
                 className="flex min-h-0 flex-1 flex-col"
               >
-                <div className="flex-1 space-y-3 overflow-y-auto overflow-x-hidden p-3 sm:space-y-4 sm:p-5">
+                <div ref={scrollBodyRef} className="flex-1 space-y-3 overflow-y-auto overflow-x-hidden p-3 sm:space-y-4 sm:p-5">
                   {error && (
                     <Alert variant="destructive">
                       <AlertCircle />
@@ -154,11 +206,30 @@ export function EditEventDialog({
                     <Input
                       id="event_name"
                       name="event_name"
-                      defaultValue={eventData.event_name}
+                      value={eventName}
+                      required
+                      aria-invalid={isDuplicateName || errorField === "event_name"}
+                      onChange={(e) => {
+                        setEventName(e.target.value);
+                        if (errorField === "event_name") {
+                          setError("");
+                          setErrorField(null);
+                        }
+                      }}
                       disabled={isSubmitting}
                       className="admin-squircle-sm h-8 text-[13px]"
-                      style={inputStyle}
+                      style={{
+                        ...inputStyle,
+                        ...(isDuplicateName || errorField === "event_name"
+                          ? { border: "1px solid #f87171" }
+                          : {}),
+                      }}
                     />
+                    {duplicateNameHint && (
+                      <p role="alert" className="text-[11px] font-medium" style={{ color: "#f87171" }}>
+                        {duplicateNameHint}
+                      </p>
+                    )}
                   </div>
 
                   <div className="space-y-1.5">
@@ -172,7 +243,7 @@ export function EditEventDialog({
                       rows={3}
                       disabled={isSubmitting}
                       className="admin-squircle-sm min-h-[80px] resize-none text-[13px]"
-                      style={inputStyle}
+                      style={fieldStyle("event_description")}
                     />
                   </div>
 
@@ -187,7 +258,7 @@ export function EditEventDialog({
                         defaultValue={eventData.event_org || ""}
                         disabled={isSubmitting}
                         className="admin-squircle-sm h-8 text-[13px]"
-                        style={inputStyle}
+                        style={fieldStyle("event_org")}
                       />
                     </div>
                     <div className="space-y-1.5">
@@ -215,10 +286,13 @@ export function EditEventDialog({
                         id="event_price"
                         name="event_price"
                         type="number"
+                        min={0}
+                        max={MAX_EVENT_PRICE}
+                        required
                         defaultValue={eventData.event_price}
                         disabled={isSubmitting}
                         className="admin-squircle-sm h-8 text-[13px]"
-                        style={inputStyle}
+                        style={fieldStyle("event_price")}
                       />
                     </div>
                     <div className="space-y-1.5">
@@ -231,7 +305,7 @@ export function EditEventDialog({
                         defaultValue={eventData.event_venue || ""}
                         disabled={isSubmitting}
                         className="admin-squircle-sm h-8 text-[13px]"
-                        style={inputStyle}
+                        style={fieldStyle("event_venue")}
                       />
                     </div>
                   </div>
@@ -246,7 +320,7 @@ export function EditEventDialog({
                       defaultValue={eventData.event_date || ""}
                       disabled={isSubmitting}
                       className="admin-squircle-sm h-8 text-[13px]"
-                      style={inputStyle}
+                      style={fieldStyle("event_date")}
                     />
                   </div>
 
@@ -274,7 +348,7 @@ export function EditEventDialog({
                           defaultValue={eventData.event_end_date || ""}
                           disabled={isSubmitting}
                           className="admin-squircle-sm h-8 text-[13px]"
-                          style={inputStyle}
+                          style={fieldStyle("event_end_date")}
                         />
                       </div>
                     )}
@@ -302,10 +376,12 @@ export function EditEventDialog({
                         <Input
                           name="event_pair_price"
                           type="number"
+                          min={0}
+                          max={MAX_EVENT_PRICE}
                           defaultValue={eventData.event_pair_price || ""}
                           disabled={isSubmitting}
                           className="admin-squircle-sm h-8 text-[13px]"
-                          style={inputStyle}
+                          style={fieldStyle("event_pair_price")}
                         />
                       </div>
                     )}
@@ -403,12 +479,12 @@ export function EditEventDialog({
                     </Button>
                     <Button
                       type="submit"
-                      disabled={isSubmitting}
+                      disabled={isSubmitting || isDuplicateName}
                       className="admin-squircle-sm h-8 flex-1 text-[13px] font-medium transition-all duration-150 sm:flex-none sm:px-4"
                       style={{
-                        background: isSubmitting ? "#555" : "#e5e5e5",
-                        color: isSubmitting ? "#888" : "#0a0a0a",
-                        cursor: isSubmitting ? "not-allowed" : "pointer",
+                        background: isSubmitting || isDuplicateName ? "#555" : "#e5e5e5",
+                        color: isSubmitting || isDuplicateName ? "#888" : "#0a0a0a",
+                        cursor: isSubmitting || isDuplicateName ? "not-allowed" : "pointer",
                         opacity: isSubmitting ? 0.7 : 1,
                       }}
                     >
