@@ -40,6 +40,13 @@ async function main() {
     await page.goto(`${base}/payments/admin-preview`, { waitUntil: "domcontentloaded" });
     await page.getByRole("heading", { name: "Bank statement matching" }).waitFor();
     assert.equal(await page.getByText("student@example.invalid").count(), 0);
+    const mobileTabWidths = await page.evaluate(() =>
+      ["All", "Pending", "Review", "Approved"].map(label => {
+        const btn = Array.from(document.querySelectorAll("button")).find(b => b.textContent?.trim().startsWith(label));
+        return btn ? Math.round(btn.getBoundingClientRect().width) : 0;
+      })
+    );
+    assert.ok(mobileTabWidths.every(w => w > 120) && Math.max(...mobileTabWidths) - Math.min(...mobileTabWidths) <= 1, `Expected equal-width mobile tabs, got ${JSON.stringify(mobileTabWidths)}`);
     await page.getByRole("combobox", { name: "Filter queue by account" }).click();
     const firstOptionText = await page.getByRole("listbox").getByRole("option").first().innerText();
     assert.match(firstOptionText, /^All accounts/);
@@ -57,6 +64,8 @@ async function main() {
     await page.getByRole("button", { name: /Open details for BZ27ABCDEFGHJK/ }).click();
     await page.getByRole("dialog", { name: /BZ27ABCDEFGHJK/ }).waitFor();
     await page.getByText("student@example.invalid", { exact: true }).waitFor();
+    await page.getByRole("heading", { name: "Payment proof" }).waitFor();
+    assert.equal(await page.getByRole("link", { name: "Review payment proof" }).count(), 0);
     await page.getByRole("button", { name: "Close" }).click();
     await page.getByRole("button", { name: "Add receiving account" }).click();
     await page.getByRole("dialog", { name: "Add receiving account" }).waitFor();

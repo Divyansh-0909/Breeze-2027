@@ -22,7 +22,7 @@ import { useRouter } from "next/navigation";
 import { EditEventDialog } from "./edit-event-dialog";
 import { useState } from "react";
 import { Switch } from "@/components/ui/switch";
-import { Pencil, Trash2, Eye, X, Loader2 } from "lucide-react";
+import { PanelRightOpen, Trash2, Eye, X, Loader2 } from "lucide-react";
 import { FloatingAlertStack, FloatingStatusAlert } from "@/components/breeze-admin/AdminStatusStates";
 import {
   Select,
@@ -71,138 +71,139 @@ export default function EventsTable({
     }
 
     return (
-      <div className="admin-squircle-panel overflow-hidden" style={{ border: '1px solid #1e1e1e' }}>
-        {/* Header */}
-        <div className="grid grid-cols-[1.8fr_1fr_0.6fr_0.8fr_0.8fr_0.5fr_0.8fr_100px] gap-3 px-4 py-2.5 text-[11px] font-medium uppercase tracking-wider" style={{ background: '#141414', color: '#555', borderBottom: '1px solid #1e1e1e' }}>
-          <div>Event</div>
-          <div>Club</div>
-          <div>Type</div>
-          <div>Price</div>
-          <div>Date</div>
-          <div>Poster</div>
-          <div>Status</div>
-          <div className="text-right">Actions</div>
-        </div>
-
-        {/* Rows */}
-        {eventsList.map((event) => (
-          <div
-            key={event.id}
-            className="grid grid-cols-[1.8fr_1fr_0.6fr_0.8fr_0.8fr_0.5fr_0.8fr_100px] gap-3 px-4 py-3 items-center transition-colors duration-75"
-            style={{ borderBottom: '1px solid #1a1a1a' }}
-            onMouseEnter={(e) => { e.currentTarget.style.background = '#141414'; }}
-            onMouseLeave={(e) => { e.currentTarget.style.background = 'transparent'; }}
-          >
-            {/* Name */}
-            <div className="min-w-0">
-              <p className="text-[13px] font-medium truncate" style={{ color: '#e5e5e5' }}>
-                {event.event_name}
-              </p>
-            </div>
-
-            {/* Club */}
-            <div className="text-[13px] truncate" style={{ color: '#888' }}>
-              {event.event_org}
-            </div>
-
-            {/* Type badge */}
-            <div>
-              <span className="text-[11px] px-2 py-0.5 rounded-full font-medium" style={{
-                background: event.event_type === "Cultural" ? 'rgba(129,140,248,0.1)' : 'rgba(56,189,248,0.1)',
-                color: event.event_type === "Cultural" ? '#818cf8' : '#38bdf8',
-                border: `1px solid ${event.event_type === "Cultural" ? 'rgba(129,140,248,0.2)' : 'rgba(56,189,248,0.2)'}`,
-              }}>
-                {event.event_type}
-              </span>
-            </div>
-
-            {/* Price */}
-            <div>
-              <span className="text-[13px] font-medium" style={{ color: '#e5e5e5' }}>₹{event.event_price}</span>
-              {event.event_pair_price && (
-                <span className="text-[11px] block" style={{ color: '#555' }}>Pair: ₹{event.event_pair_price}</span>
-              )}
-            </div>
-
-            {/* Date */}
-            <div>
-              <span className="text-[13px]" style={{ color: '#888' }}>{event.event_date}</span>
-              {event.event_end_date && (
-                <span className="text-[11px] block" style={{ color: '#555' }}>→ {event.event_end_date}</span>
-              )}
-            </div>
-
-            {/* Poster Preview */}
-            <div>
-              {event.image_url ? (
-                <button
-                  onClick={() => { setPosterPreviewUrl(event.image_url); setShowPosterPreview(true); }}
-                  className="admin-squircle-xs flex items-center gap-1 px-2 py-1 text-[11px] font-medium transition-colors cursor-pointer"
-                  style={{ background: 'rgba(129,140,248,0.1)', color: '#818cf8', border: '1px solid rgba(129,140,248,0.2)' }}
-                >
-                  <Eye size={11} />
-                  View
-                </button>
-              ) : (
-                <span className="text-[11px]" style={{ color: '#444' }}>None</span>
-              )}
-            </div>
-
-            {/* Registration toggle */}
-            <div className="flex items-center gap-2">
-              <Switch
-                checked={event.registration_open}
-                disabled={isPending}
-                className="data-[state=checked]:bg-emerald-600 data-[state=unchecked]:bg-[#333] h-[18px] w-[32px] [&>span]:h-[14px] [&>span]:w-[14px] [&>span]:bg-white"
-                onCheckedChange={(checked) => {
-                  startTransition(async () => {
-                    const result = await toggleEventRegistration(event.id, checked);
-                    if (result.success) {
-                      setStatusAlert({
-                        variant: "success",
-                        title: "Registration updated",
-                        message: `${event.event_name} is now ${checked ? "open" : "closed"} for registration.`,
-                      });
-                      router.refresh();
-                    } else {
-                      setStatusAlert({
-                        variant: "destructive",
-                        title: "Update failed",
-                        message: result.error || "Failed to update registration status.",
-                      });
-                    }
-                  });
-                }}
-              />
-              <span className="text-[11px] font-medium" style={{ color: event.registration_open ? '#34d399' : '#666' }}>
-                {event.registration_open ? "Open" : "Closed"}
-              </span>
-            </div>
-
-            {/* Actions */}
-            <div className="flex items-center gap-1.5 justify-end">
-              <button
-                onClick={() => { setSelectedEvent(event); setDialogOpen(true); }}
-                className="admin-squircle-xs p-1.5 transition-colors duration-100 cursor-pointer"
-                style={{ color: '#666' }}
-                onMouseEnter={(e) => { e.currentTarget.style.background = '#1e1e1e'; e.currentTarget.style.color = '#e5e5e5'; }}
-                onMouseLeave={(e) => { e.currentTarget.style.background = 'transparent'; e.currentTarget.style.color = '#666'; }}
-              >
-                <Pencil size={13} />
-              </button>
-              <button
-                disabled={isPending}
-                onClick={() => { setEventToDelete(event); setDeleteDialogOpen(true); }}
-                className="admin-squircle-xs p-1.5 transition-colors duration-100 cursor-pointer"
-                style={{ color: '#666' }}
-                onMouseEnter={(e) => { e.currentTarget.style.background = 'rgba(248,113,113,0.1)'; e.currentTarget.style.color = '#f87171'; }}
-                onMouseLeave={(e) => { e.currentTarget.style.background = 'transparent'; e.currentTarget.style.color = '#666'; }}
-              >
-                <Trash2 size={13} />
-              </button>
-            </div>
+      <div className="admin-squircle-panel overflow-x-auto" style={{ border: '1px solid #1e1e1e' }}>
+        <div className="min-w-[740px]">
+          {/* Header */}
+          <div className="grid grid-cols-[1.8fr_1fr_0.6fr_0.8fr_0.8fr_0.5fr_0.8fr_104px] gap-3 px-3 py-2.5 text-[11px] font-medium uppercase tracking-wider sm:px-4" style={{ background: '#141414', color: '#555', borderBottom: '1px solid #1e1e1e' }}>
+            <div>Event</div>
+            <div>Club</div>
+            <div>Type</div>
+            <div>Price</div>
+            <div>Date</div>
+            <div>Poster</div>
+            <div>Status</div>
+            <div className="text-right">Details</div>
           </div>
-        ))}
+
+          {/* Rows */}
+          {eventsList.map((event) => (
+            <div
+              key={event.id}
+              className="grid grid-cols-[1.8fr_1fr_0.6fr_0.8fr_0.8fr_0.5fr_0.8fr_104px] gap-3 px-3 py-3 items-center transition-colors duration-75 hover:bg-[#141414] sm:px-4"
+              style={{ borderBottom: '1px solid #1a1a1a' }}
+            >
+              {/* Name */}
+              <div className="min-w-0">
+                <p className="text-[13px] font-medium truncate" style={{ color: '#e5e5e5' }}>
+                  {event.event_name}
+                </p>
+              </div>
+
+              {/* Club */}
+              <div className="text-[13px] truncate" style={{ color: '#888' }}>
+                {event.event_org}
+              </div>
+
+              {/* Type badge */}
+              <div>
+                <span className="text-[11px] px-2 py-0.5 rounded-full font-medium" style={{
+                  background: event.event_type === "Cultural" ? 'rgba(129,140,248,0.1)' : 'rgba(56,189,248,0.1)',
+                  color: event.event_type === "Cultural" ? '#818cf8' : '#38bdf8',
+                  border: `1px solid ${event.event_type === "Cultural" ? 'rgba(129,140,248,0.2)' : 'rgba(56,189,248,0.2)'}`,
+                }}>
+                  {event.event_type}
+                </span>
+              </div>
+
+              {/* Price */}
+              <div>
+                <span className="text-[13px] font-medium" style={{ color: '#e5e5e5' }}>₹{event.event_price}</span>
+                {event.event_pair_price && (
+                  <span className="text-[11px] block" style={{ color: '#555' }}>Pair: ₹{event.event_pair_price}</span>
+                )}
+              </div>
+
+              {/* Date */}
+              <div>
+                <span className="text-[13px]" style={{ color: '#888' }}>{event.event_date}</span>
+                {event.event_end_date && (
+                  <span className="text-[11px] block" style={{ color: '#555' }}>→ {event.event_end_date}</span>
+                )}
+              </div>
+
+              {/* Poster Preview */}
+              <div>
+                {event.image_url ? (
+                  <button
+                    type="button"
+                    onClick={() => { setPosterPreviewUrl(event.image_url); setShowPosterPreview(true); }}
+                    className="admin-squircle-xs flex items-center gap-1 px-2 py-1 text-[11px] font-medium transition-colors cursor-pointer"
+                    style={{ background: 'rgba(129,140,248,0.1)', color: '#818cf8', border: '1px solid rgba(129,140,248,0.2)' }}
+                  >
+                    <Eye size={11} />
+                    View
+                  </button>
+                ) : (
+                  <span className="text-[11px]" style={{ color: '#444' }}>None</span>
+                )}
+              </div>
+
+              {/* Registration toggle */}
+              <div className="flex items-center gap-2">
+                <Switch
+                  checked={event.registration_open}
+                  disabled={isPending}
+                  className="data-[state=checked]:bg-emerald-600 data-[state=unchecked]:bg-[#333] h-[18px] w-[32px] [&>span]:h-[14px] [&>span]:w-[14px] [&>span]:bg-white"
+                  onCheckedChange={(checked) => {
+                    startTransition(async () => {
+                      const result = await toggleEventRegistration(event.id, checked);
+                      if (result.success) {
+                        setStatusAlert({
+                          variant: "success",
+                          title: "Registration updated",
+                          message: `${event.event_name} is now ${checked ? "open" : "closed"} for registration.`,
+                        });
+                        router.refresh();
+                      } else {
+                        setStatusAlert({
+                          variant: "destructive",
+                          title: "Update failed",
+                          message: result.error || "Failed to update registration status.",
+                        });
+                      }
+                    });
+                  }}
+                />
+                <span className="text-[11px] font-medium" style={{ color: event.registration_open ? '#34d399' : '#666' }}>
+                  {event.registration_open ? "Open" : "Closed"}
+                </span>
+              </div>
+
+              {/* Actions: Details Sheet + Delete */}
+              <div className="flex items-center justify-end gap-1.5">
+                <button
+                  type="button"
+                  aria-label={`Open details for ${event.event_name}`}
+                  title="Open event details"
+                  onClick={() => { setSelectedEvent(event); setDialogOpen(true); }}
+                  className="admin-squircle-sm inline-flex h-8 w-8 cursor-pointer items-center justify-center border border-[#262626] bg-[#1a1a1a] text-[#ccc] transition-colors hover:border-[#333] hover:bg-[#222] hover:text-white"
+                >
+                  <PanelRightOpen className="h-3.5 w-3.5" />
+                </button>
+                <button
+                  type="button"
+                  aria-label={`Delete ${event.event_name}`}
+                  title="Delete event"
+                  disabled={isPending}
+                  onClick={() => { setEventToDelete(event); setDeleteDialogOpen(true); }}
+                  className="admin-squircle-sm inline-flex h-8 w-8 cursor-pointer items-center justify-center border border-[#262626] bg-[#1a1a1a] text-[#777] transition-colors hover:border-[rgba(248,113,113,0.3)] hover:bg-[rgba(248,113,113,0.1)] hover:text-[#f87171] disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            </div>
+          ))}
+        </div>
       </div>
     );
   };
@@ -277,8 +278,13 @@ export default function EventsTable({
 
       <EditEventDialog
         event={selectedEvent}
+        existingEvents={allEvents.map((e) => ({ id: e.id, event_name: e.event_name }))}
         open={dialogOpen}
         onOpenChange={setDialogOpen}
+        onDelete={(event) => {
+          setEventToDelete(event);
+          setDeleteDialogOpen(true);
+        }}
       />
 
       <AlertDialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
@@ -339,7 +345,7 @@ export default function EventsTable({
       {/* Poster Preview Modal */}
       {showPosterPreview && posterPreviewUrl && (
         <Dialog open={showPosterPreview} onOpenChange={setShowPosterPreview}>
-          <DialogContent className="sm:max-w-[600px] max-h-[90vh] p-0 gap-0 overflow-hidden" style={{ background: '#141414', border: '1px solid #1e1e1e' }}>
+          <DialogContent showCloseButton={false} className="sm:max-w-[600px] max-h-[90vh] p-0 gap-0 overflow-hidden" style={{ background: '#141414', border: '1px solid #1e1e1e' }}>
             <div className="flex items-center justify-between px-4 py-3" style={{ borderBottom: '1px solid #1e1e1e' }}>
               <DialogTitle className="text-[13px] font-medium" style={{ color: '#e5e5e5' }}>Poster Preview</DialogTitle>
               <button

@@ -11,6 +11,25 @@ export const runtime = "nodejs";
 export const maxDuration = 300;
 const mappingSchema = z.object({ date: z.number().int(), description: z.number().int(), credit: z.number().int(), debit: z.number().int(), amount: z.number().int(), direction: z.number().int(), reference: z.number().int() });
 
+const SAFE_EXTRACTION_MESSAGES = [
+  "limited to 100 pages",
+  "needs OCR",
+  "Upload up to 10 scanned pages",
+  "CSV",
+  "row",
+  "column",
+  "UTF-8",
+];
+
+function safeExtractionErrorMessage(error: unknown) {
+  const raw = error instanceof Error ? error.message : "";
+  if (raw && SAFE_EXTRACTION_MESSAGES.some(token => raw.toLowerCase().includes(token.toLowerCase()))) {
+    return raw;
+  }
+  console.error("Statement extraction failed:", raw || "Unknown error");
+  return "Statement file could not be read. Check that it is an unencrypted PDF or valid CSV export.";
+}
+
 export async function POST(req: NextRequest) {
   try {
     const auth = await paymentAdmin(req); if (auth.authorized === false) return auth.response;
@@ -24,7 +43,7 @@ export async function POST(req: NextRequest) {
       if (!isPdf && !file.name.toLowerCase().endsWith(".csv")) throw new PaymentError("Only bank PDF or CSV exports are supported.");
       let grid: StatementGrid;
       try { grid = isPdf ? await pdfGrid(data) : csvGrid(new TextDecoder("utf-8", { fatal: true }).decode(data)); }
-      catch (error) { throw new PaymentError(error instanceof Error ? error.message : "Statement could not be extracted."); }
+      catch (error) { throw new PaymentError(safeExtractionErrorMessage(error)); }
       if (grid.sourceText.length > 2000000) throw new PaymentError("Extracted statement text is too large. Split the statement into smaller files.");
       const fileHash = sha256(data);
       const draft = await prisma.bankStatement.upsert({ where: { accountId_fileHash: { accountId, fileHash } },
@@ -37,8 +56,17 @@ export async function POST(req: NextRequest) {
     if (!statement) throw new PaymentError("Statement preview not found.", 404);
     const grid = body.correctedCsv ? csvGrid(body.correctedCsv) : statement.extractedRows as unknown as StatementGrid;
     if (body.action === "jev") {
-      if (body.rowIndex === undefined || !grid.rows[body.rowIndex]) throw new PaymentError("Choose a statement row for Jev to review.");
-      return NextResponse.json(await jevReview(grid.rows[body.rowIndex].join(" | ")));
+      if (body.rowIndex === undefined || !grid.rows[body.rowIndex]) throw new PaymentError("Choose a statement row to inspect.");
+      try {
+        const result = await jevReview(grid.rows[body.rowIndex].join(" | "));
+        if (!result.enabled) {
+          return NextResponse.json({ enabled: false, message: "Automated review notes are currently unavailable." });
+        }
+        return NextResponse.json({ enabled: true, classification: result.classification, confidence: result.confidence });
+      } catch (error) {
+        console.error("Statement row inspection failed:", error instanceof Error ? error.message : "Unknown error");
+        throw new PaymentError("Automated row check is currently unavailable.", 503);
+      }
     }
     if (!body.columns) throw new PaymentError("Map the statement columns first.");
     if (body.action === "preview") {

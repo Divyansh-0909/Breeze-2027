@@ -33,7 +33,12 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { Badge, type BadgeProps } from "@/components/ui/badge";
+import { Badge } from "@/components/ui/badge";
+import {
+  OrderDetailsSheet,
+  orderStatusBadge,
+  type OrderDetailsRecord,
+} from "@/components/breeze-admin/OrderDetailsSheet";
 import {
   Combobox,
   ComboboxContent,
@@ -80,29 +85,7 @@ type Account = {
   noteMatchingVerified: boolean;
   _count?: { transactions: number };
 };
-type Order = {
-  token: string;
-  name: string;
-  email: string;
-  amount: string;
-  paymentReference: string;
-  paymentStatus: string;
-  paymentReviewReason?: string;
-  claimedBankReference?: string;
-  bankReference?: string;
-  approved: boolean;
-  rejected: boolean;
-  paymentAccountId?: string | null;
-  paymentAccount?: { label: string };
-  paymentEmails: { kind: string; status: string; attempts: number }[];
-  paymentAudits: { action: string; createdAt: string }[];
-  jevLabels?: {
-    label: string;
-    confidence: number;
-    model?: string | null;
-    bankReference: string | null;
-  }[];
-};
+type Order = OrderDetailsRecord;
 type Draft = {
   statementId: string;
   accountId: string;
@@ -137,6 +120,68 @@ type NoticeState = {
 };
 type FilterTab = "ALL" | "PENDING" | "REVIEW" | "APPROVED";
 
+function pluralCount(count: number, singular: string, pluralWord = `${singular}s`) {
+  return `${count} ${count === 1 ? singular : pluralWord}`;
+}
+
+function formatRecheckResultNotice(params: {
+  approved: number;
+  review: number;
+  waiting: number;
+  emailsSent: number;
+  emailsRemaining: boolean;
+  reviewNotesAdded: number;
+}): NoticeState {
+  const { approved, review, waiting, emailsSent, emailsRemaining, reviewNotesAdded } = params;
+
+  const variant: NoticeState["variant"] =
+    approved > 0 ? "success" : review > 0 ? "warning" : "info";
+
+  const title =
+    approved > 0
+      ? `${pluralCount(approved, "payment")} approved`
+      : review > 0
+        ? `${pluralCount(review, "payment")} need review`
+        : waiting > 0
+          ? "No new matches yet"
+          : "All payments up to date";
+
+  const summaryParts: string[] = [];
+  if (approved > 0) {
+    if (review > 0) summaryParts.push(`${pluralCount(review, "order")} flagged for manual review`);
+    if (waiting > 0) summaryParts.push(`${pluralCount(waiting, "order")} still waiting for statements`);
+    if (summaryParts.length === 0) summaryParts.push("All matched orders were verified");
+  } else if (review > 0) {
+    summaryParts.push("Review flagged orders in the queue");
+    if (waiting > 0) summaryParts.push(`${pluralCount(waiting, "order")} still waiting for statements`);
+  } else if (waiting > 0) {
+    summaryParts.push(
+      `${pluralCount(waiting, "order")} still waiting for a matching bank statement entry`
+    );
+  } else {
+    summaryParts.push("No pending orders require verification");
+  }
+
+  const followUps: string[] = [];
+  if (emailsSent > 0) {
+    followUps.push(`${pluralCount(emailsSent, "confirmation email")} sent.`);
+  } else if (emailsRemaining) {
+    followUps.push("Confirmation emails are queued for delivery.");
+  }
+
+  if (reviewNotesAdded > 0) {
+    followUps.push(
+      `Added review notes for ${pluralCount(reviewNotesAdded, "entry", "entries")}.`
+    );
+  }
+
+  return {
+    variant,
+    title,
+    message: [`${summaryParts.join(" · ")}.`, ...followUps].join(" "),
+  };
+}
+
 const emptyColumns: ColumnMap = {
   date: -1,
   description: -1,
@@ -164,7 +209,7 @@ const secondaryButtonClass =
   "admin-squircle-sm inline-flex items-center justify-center gap-1.5 border border-[#262626] bg-[#1a1a1a] px-3 py-1.5 text-[12px] font-medium text-[#d4d4d4] transition-colors hover:border-[#333] hover:bg-[#222] disabled:cursor-not-allowed disabled:opacity-40";
 const ALL_ACCOUNTS_OPTION = "__all__";
 const panelClass =
-  "admin-squircle-panel min-w-0 border border-[#1e1e1e] bg-[#141414] p-5";
+  "admin-squircle-panel min-w-0 border border-[#1e1e1e] bg-[#141414] p-3 sm:p-5";
 
 const sampleAccount: Account = {
   id: "preview-account",
@@ -191,30 +236,6 @@ const sampleOrder: Order = {
   paymentEmails: [],
   paymentAudits: [],
 };
-
-function orderStatusBadge(order: Order): {
-  variant: NonNullable<BadgeProps["variant"]>;
-  label: string;
-} {
-  if (order.rejected) return { variant: "destructive", label: "Rejected" };
-  if (
-    order.paymentStatus === "APPROVED_REVIEW_REQUIRED" ||
-    order.paymentStatus === "NEEDS_REVIEW"
-  ) {
-    return { variant: "warning", label: "Needs review" };
-  }
-  if (order.approved || order.paymentStatus === "APPROVED") {
-    return { variant: "success", label: "Approved" };
-  }
-  if (order.paymentStatus === "AWAITING_STATEMENT") {
-    return { variant: "info", label: "Waiting for statement" };
-  }
-  const readable = order.paymentStatus.replaceAll("_", " ").toLowerCase();
-  return {
-    variant: "secondary",
-    label: readable.charAt(0).toUpperCase() + readable.slice(1),
-  };
-}
 
 export default function PaymentsDashboard({
   previewOnly = false,
@@ -252,7 +273,6 @@ export default function PaymentsDashboard({
   const [accountConfirmed, setAccountConfirmed] = useState(false);
   const [extractionConfirmed, setExtractionConfirmed] = useState(false);
   const [jevConfigured, setJevConfigured] = useState(false);
-  const [jevModel, setJevModel] = useState<string | null>(null);
   const [jevNotice, setJevNotice] = useState("");
   const [filter, setFilter] = useState<FilterTab>("ALL");
   const [accountsSheetOpen, setAccountsSheetOpen] = useState(false);
@@ -277,21 +297,20 @@ export default function PaymentsDashboard({
       if (!response.ok) {
         if (response.status === 413) {
           throw new Error(
-            "File exceeds the upload request limit (4.5 MB). Split the statement into smaller files or export CSV."
+            "File exceeds the 4.5 MB upload limit. Split the statement into smaller files or export CSV."
           );
         }
         throw new Error(
-          rawText.trim().slice(0, 180) ||
-            `Request failed (${response.status}).`
+          "Unable to complete the request right now. Please try again."
         );
       }
-      throw new Error("The server returned an invalid JSON response.");
+      throw new Error("Unexpected response from payment service.");
     }
     if (!response.ok) {
       throw new Error(
         typeof parsed?.error === "string" && parsed.error
           ? parsed.error
-          : `Request failed (${response.status}).`
+          : "Unable to complete the request right now. Please try again."
       );
     }
     return parsed as ReturnType<Response["json"]> extends Promise<infer T> ? T : never;
@@ -307,8 +326,7 @@ export default function PaymentsDashboard({
     setAccounts(loadedAccounts);
     setOrders(paymentData.orders);
     setStatements(paymentData.statements);
-    setJevConfigured(paymentData.jevConfigured);
-    setJevModel(paymentData.jevModel ?? null);
+    setJevConfigured(Boolean(paymentData.jevConfigured));
     setAccountId((current) => {
       if (current && loadedAccounts.some((a) => a.id === current)) return current;
       return loadedAccounts.find((a) => a.active)?.id || "";
@@ -584,52 +602,78 @@ export default function PaymentsDashboard({
         variant: "info",
         title: "Preview check complete",
         message:
-          "Preview only: a matching ₹800 incoming payment with an order code would be eligible once statement note matching is verified. No real order was changed.",
+          "Preview: matching ₹800 statement credits with verified order references would approve automatically.",
       });
       return;
     }
+
+    setNotice({
+      variant: "info",
+      title: "Rechecking payments…",
+      message:
+        ids.length > 1
+          ? `Checking account 1 of ${ids.length} against imported statements.`
+          : "Matching pending orders against imported statements.",
+    });
+
     let approved = 0,
       review = 0,
       waiting = 0,
-      jevLabelled = 0,
-      jevError = "";
-    for (const targetAccountId of ids) {
-      let afterToken: string | undefined;
-      do {
-        const result = await post("/api/breeze-admin/payments", {
-          action: "reconcile",
-          accountId: targetAccountId,
-          afterToken,
-        });
-        approved += result.approved;
-        review += result.review;
-        waiting += result.waiting;
-        setNotice({
-          variant: "info",
-          title: "Checking matches",
-          message: `${approved} approved · ${review} need manual review · ${waiting} still waiting for statement`,
-        });
-        afterToken = result.hasMore ? result.nextCursor : undefined;
-        if (result.jev) {
-          if (result.jev.error) jevError = result.jev.error;
-          else if (result.jev.labelled) jevLabelled += result.jev.labelled;
-        }
-      } while (afterToken);
+      jevLabelled = 0;
+
+    try {
+      for (let accountIndex = 0; accountIndex < ids.length; accountIndex++) {
+        const targetAccountId = ids[accountIndex];
+        let afterToken: string | undefined;
+        let batchIndex = 0;
+
+        do {
+          if (accountIndex > 0 || batchIndex > 0) {
+            setNotice({
+              variant: "info",
+              title: "Rechecking payments…",
+              message:
+                ids.length > 1
+                  ? `Checking account ${accountIndex + 1} of ${ids.length} against imported statements.`
+                  : "Checking remaining pending orders…",
+            });
+          }
+
+          const result = await post("/api/breeze-admin/payments", {
+            action: "reconcile",
+            accountId: targetAccountId,
+            afterToken,
+          });
+          approved += result.approved;
+          review += result.review;
+          waiting += result.waiting;
+          afterToken = result.hasMore ? result.nextCursor : undefined;
+          batchIndex++;
+          if (result.jev?.labelled) {
+            jevLabelled += result.jev.labelled;
+          }
+        } while (afterToken);
+      }
+
+      const email = await post("/api/breeze-admin/payments", {
+        action: "emails",
+      });
+
+      setNotice(
+        formatRecheckResultNotice({
+          approved,
+          review,
+          waiting,
+          emailsSent: email.configured ? Number(email.sent || 0) : 0,
+          emailsRemaining: Boolean(email.remaining),
+          reviewNotesAdded: jevLabelled,
+        })
+      );
+      await reload();
+    } catch (err) {
+      setNotice(null);
+      throw err;
     }
-    const jevNote = jevError
-      ? ` ${activeAssistant} suggestions paused: ${jevError}`
-      : jevLabelled > 0
-        ? ` ${activeAssistant} added suggestions for ${jevLabelled} review entr${jevLabelled === 1 ? "y" : "ies"}.`
-        : "";
-    const email = await post("/api/breeze-admin/payments", {
-      action: "emails",
-    });
-    setNotice({
-      variant: approved > 0 ? "success" : "info",
-      title: "Matching complete",
-      message: `${approved} approved · ${review} need review · ${waiting} waiting. ${email.configured ? `${email.sent} confirmation email(s) sent; others remain pending.` : "Email sending is not set up; confirmations remain pending."}${jevNote}`,
-    });
-    await reload();
   }
 
   async function importStatement() {
@@ -687,7 +731,6 @@ export default function PaymentsDashboard({
     return <PaymentsDashboardSkeleton />;
   }
 
-  const activeAssistant = jevModel?.startsWith("cloudflare:") ? "Clef" : "Jev";
   const selected = accounts.find(
     (account) => account.id === (draft?.accountId || accountId)
   );
@@ -789,7 +832,7 @@ export default function PaymentsDashboard({
     return (
       <div
         key={account.id}
-        className="admin-squircle-card border p-3.5 transition-colors"
+        className="admin-squircle-card border p-2.5 transition-colors sm:p-3.5"
         style={{
           background: "#0f0f0f",
           borderColor: account.active ? "rgba(52,211,153,0.35)" : "#222",
@@ -1066,7 +1109,7 @@ export default function PaymentsDashboard({
 
             <details
               open={!draft.headers.length}
-              className="admin-squircle-card border border-[#1e1e1e] bg-[#0f0f0f] px-3.5 py-2.5"
+              className="admin-squircle-card border border-[#1e1e1e] bg-[#0f0f0f] px-3 py-2 sm:px-3.5 sm:py-2.5"
             >
               <summary className="cursor-pointer text-[12px] font-medium text-[#e5e5e5]">
                 Raw statement text &amp; manual CSV fix
@@ -1115,7 +1158,7 @@ export default function PaymentsDashboard({
             )}
 
             {normalized && (
-              <div className="admin-squircle-card space-y-3.5 border border-[#1e1e1e] bg-[#0f0f0f] p-3.5">
+              <div className="admin-squircle-card space-y-3 border border-[#1e1e1e] bg-[#0f0f0f] p-2.5 sm:space-y-3.5 sm:p-3.5">
                 <p className="text-[12px] text-[#ccc]">
                   <strong className="text-[#e5e5e5]">
                     {normalized.transactionCount}
@@ -1306,7 +1349,7 @@ export default function PaymentsDashboard({
                   void runAction(async () => {
                     if (previewOnly) {
                       setJevNotice(
-                        "Preview: AI review adds a suggestion note only — it never auto-approves orders."
+                        "Preview: automated row checks add advisory notes only — they never auto-approve orders."
                       );
                       return;
                     }
@@ -1321,25 +1364,25 @@ export default function PaymentsDashboard({
                     );
                     setJevNotice(
                       result.enabled
-                        ? `Row 1: ${result.classification} (${(result.confidence * 100).toFixed(1)}% confidence · ${result.providerModel}). Suggestion only.`
-                        : result.message
+                        ? `Row 1: ${result.classification} (${Math.round(result.confidence * 100)}% confidence). Advisory note only.`
+                        : result.message || "Automated review notes are currently unavailable."
                     );
                   })
                 }
               >
-                Ask {activeAssistant} to inspect row 1
+                Run automated check on row 1
               </button>
               {jevNotice ? (
                 <Alert variant="info">
                   <Info />
-                  <AlertTitle>{activeAssistant} suggestion</AlertTitle>
+                  <AlertTitle>Automated review note</AlertTitle>
                   <AlertDescription>{jevNotice}</AlertDescription>
                 </Alert>
               ) : (
                 <p className="text-[11px] text-[#666]">
                   {jevConfigured
-                    ? `${activeAssistant} AI is ready (${jevModel}). Suggestions never auto-approve orders.`
-                    : "Add CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN to enable optional AI row suggestions."}
+                    ? "Automated review notes are enabled. Notes are advisory and never auto-approve payments."
+                    : "Automated review notes are currently unavailable. Exact statement matching works normally."}
                 </p>
               )}
             </div>
@@ -1379,9 +1422,9 @@ export default function PaymentsDashboard({
   }
 
   return (
-    <div className="mx-auto w-full max-w-[1400px] px-4 py-6 text-[#e5e5e5] sm:px-8">
+    <div className="mx-auto w-full max-w-[1400px] px-3 py-4 text-[#e5e5e5] sm:px-8 sm:py-6">
       {renderStatusAlerts()}
-      <fieldset disabled={!loaded} className="min-w-0 space-y-5">
+      <fieldset disabled={!loaded} className="min-w-0 space-y-4 sm:space-y-5">
         {/* Header — styled to match Transactions & Approved Records */}
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
@@ -1407,7 +1450,7 @@ export default function PaymentsDashboard({
 
         {/* Stats strip */}
         <div
-          className="admin-squircle-card flex flex-wrap items-center gap-x-6 gap-y-3 px-4 py-3"
+          className="admin-squircle-card flex flex-wrap items-center gap-x-4 gap-y-2.5 px-3 py-2.5 sm:gap-x-6 sm:gap-y-3 sm:px-4 sm:py-3"
           style={{ background: "#141414", border: "1px solid #1e1e1e" }}
         >
           <div>
@@ -1482,7 +1525,7 @@ export default function PaymentsDashboard({
         )}
 
         {/* Bento Grid: Left = Full-height scrollable Payment queue, Right = Receiving accounts (collapsed) + Import statement (full inline) */}
-        <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1.42fr)_minmax(0,1fr)] lg:items-stretch">
+        <div className="grid grid-cols-1 gap-3 sm:gap-5 lg:grid-cols-[minmax(0,1.42fr)_minmax(0,1fr)] lg:items-stretch">
           {/* LEFT PANEL: Payment queue (Transactions-page list style, fills height & scrolls inside) */}
           <div className="min-w-0 lg:relative lg:min-h-[calc(100vh-14.5rem)]">
             <section
@@ -1498,7 +1541,7 @@ export default function PaymentsDashboard({
 
                 {/* Transactions-style tab switcher */}
                 <div
-                  className="admin-squircle-sm flex flex-wrap items-center gap-1 p-0.5"
+                  className="admin-squircle-sm grid w-full grid-cols-2 gap-1 p-1 sm:flex sm:w-auto sm:items-center sm:p-0.5"
                   style={{ background: "#0f0f0f", border: "1px solid #1e1e1e" }}
                 >
                   {tabs.map((tab) => {
@@ -1508,7 +1551,7 @@ export default function PaymentsDashboard({
                         key={tab.key}
                         type="button"
                         onClick={() => setFilter(tab.key)}
-                        className="admin-squircle-sm flex cursor-pointer items-center gap-1.5 px-3 py-1 text-[12px] font-medium transition-all duration-100"
+                        className="admin-squircle-sm flex w-full cursor-pointer items-center justify-center gap-1.5 px-3 py-1.5 text-[12px] font-medium transition-all duration-100 sm:w-auto sm:py-1"
                         style={{
                           background: active ? "#1e1e1e" : "transparent",
                           color: active ? "#e5e5e5" : "#666",
@@ -1628,13 +1671,23 @@ export default function PaymentsDashboard({
                         action: "emails",
                       });
                       setNotice({
-                        variant: result.configured ? "success" : "warning",
+                        variant: result.configured
+                          ? result.failed > 0
+                            ? "warning"
+                            : "success"
+                          : "info",
                         title: result.configured
-                          ? "Emails sent"
-                          : "Email sending not configured",
+                          ? result.sent > 0
+                            ? "Emails sent"
+                            : result.failed > 0
+                              ? "Some emails failed"
+                              : "No pending emails"
+                          : "Email delivery paused",
                         message: result.configured
-                          ? `${result.sent} sent · ${result.failed} failed.`
-                          : "Configure SMTP credentials to deliver pending confirmation emails.",
+                          ? result.sent === 0 && result.failed === 0
+                            ? "All queued confirmation emails have already been delivered."
+                            : `${result.sent} sent · ${result.failed} failed.`
+                          : "Outgoing email delivery is currently paused. Confirmations remain safely queued.",
                       });
                       await reload();
                     })
@@ -1658,7 +1711,7 @@ export default function PaymentsDashboard({
                   </div>
                 ) : (
                   <div className="min-h-0 flex-1 overflow-auto">
-                    <table className="w-full min-w-[540px] text-left text-[13px]">
+                    <table className="w-full min-w-[460px] text-left text-[13px] sm:min-w-[540px]">
                       <thead className="sticky top-0 z-10">
                         <tr
                           className="text-[11px] font-medium uppercase tracking-wider"
@@ -1668,13 +1721,13 @@ export default function PaymentsDashboard({
                             borderBottom: "1px solid #1e1e1e",
                           }}
                         >
-                          <th className="px-4 py-2.5 font-medium">Order</th>
-                          <th className="px-4 py-2.5 font-medium">Account</th>
-                          <th className="px-4 py-2.5 font-medium">Status</th>
-                          <th className="px-4 py-2.5 text-right font-medium">
+                          <th className="px-2.5 py-2 font-medium sm:px-4 sm:py-2.5">Order</th>
+                          <th className="px-2.5 py-2 font-medium sm:px-4 sm:py-2.5">Account</th>
+                          <th className="px-2.5 py-2 font-medium sm:px-4 sm:py-2.5">Status</th>
+                          <th className="px-2.5 py-2 text-right font-medium sm:px-4 sm:py-2.5">
                             Amount
                           </th>
-                          <th className="w-14 px-4 py-2.5 text-right font-medium">
+                          <th className="w-12 px-2.5 py-2 text-right font-medium sm:w-14 sm:px-4 sm:py-2.5">
                             Details
                           </th>
                         </tr>
@@ -1688,7 +1741,7 @@ export default function PaymentsDashboard({
                               className="transition-colors duration-75 hover:bg-[#141414]"
                               style={{ borderBottom: "1px solid #1a1a1a" }}
                             >
-                              <td className="px-4 py-3">
+                              <td className="px-2.5 py-2.5 sm:px-4 sm:py-3">
                                 <p
                                   className="text-[13px] font-medium"
                                   style={{ color: "#e5e5e5" }}
@@ -1703,26 +1756,26 @@ export default function PaymentsDashboard({
                                 </p>
                               </td>
                               <td
-                                className="px-4 py-3 text-[12px]"
+                                className="px-2.5 py-2.5 text-[12px] sm:px-4 sm:py-3"
                                 style={{ color: "#888" }}
                               >
                                 {order.paymentAccount?.label ||
                                   "Legacy account"}
                               </td>
-                              <td className="px-4 py-3">
+                              <td className="px-2.5 py-2.5 sm:px-4 sm:py-3">
                                 <Badge variant={statusBadge.variant}>
                                   {statusBadge.label}
                                 </Badge>
                               </td>
                               <td
-                                className="px-4 py-3 text-right text-[13px] font-medium"
+                                className="px-2.5 py-2.5 text-right text-[13px] font-medium sm:px-4 sm:py-3"
                                 style={{
                                   color: order.approved ? "#34d399" : "#e5e5e5",
                                 }}
                               >
                                 ₹{order.amount}
                               </td>
-                              <td className="px-4 py-3 text-right">
+                              <td className="px-2.5 py-2.5 text-right sm:px-4 sm:py-3">
                                 <button
                                   type="button"
                                   aria-label={`Open details for ${order.paymentReference || order.name}`}
@@ -1761,7 +1814,7 @@ export default function PaymentsDashboard({
           </div>
 
           {/* RIGHT COLUMN: Top = Collapsed Receiving accounts (active only), Bottom = Full Import a bank statement panel */}
-          <div className="flex min-w-0 flex-col gap-5">
+          <div className="flex min-w-0 flex-col gap-3 sm:gap-5">
             {/* TOP RIGHT: Receiving accounts (collapsed — active account only) */}
             <section className={panelClass}>
               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1804,7 +1857,7 @@ export default function PaymentsDashboard({
                   renderAccountCard(activeAccount, false)
                 ) : accounts.length > 0 ? (
                   <div
-                    className="admin-squircle-card flex flex-wrap items-center justify-between gap-3 border p-3.5"
+                    className="admin-squircle-card flex flex-wrap items-center justify-between gap-3 border p-2.5 sm:p-3.5"
                     style={{ background: "#0f0f0f", borderColor: "#222" }}
                   >
                     <div>
@@ -1825,7 +1878,7 @@ export default function PaymentsDashboard({
                   </div>
                 ) : (
                   <div
-                    className="admin-squircle-card flex flex-wrap items-center justify-between gap-3 border p-3.5"
+                    className="admin-squircle-card flex flex-wrap items-center justify-between gap-3 border p-2.5 sm:p-3.5"
                     style={{ background: "#0f0f0f", borderColor: "#222" }}
                   >
                     <div>
@@ -1887,10 +1940,10 @@ export default function PaymentsDashboard({
             </SheetDescription>
           </SheetHeader>
 
-          <div className="flex-1 space-y-3 overflow-y-auto overflow-x-hidden p-5">
+          <div className="flex-1 space-y-3 overflow-y-auto overflow-x-hidden p-3.5 sm:p-5">
             {accounts.length === 0 ? (
               <div
-                className="admin-squircle-card border p-5 text-center"
+                className="admin-squircle-card border p-3.5 text-center sm:p-5"
                 style={{ background: "#0f0f0f", borderColor: "#222" }}
               >
                 <p className="text-[13px] font-medium text-[#e5e5e5]">
@@ -1930,302 +1983,30 @@ export default function PaymentsDashboard({
         </SheetContent>
       </Sheet>
 
-      {/* Sheet: Order details (emails, bank ref, Clef/Jev labels, audits) */}
-      <Sheet
-        open={Boolean(selectedOrder)}
-        onOpenChange={(open) => {
-          if (!open) setSelectedOrderToken(null);
-        }}
-      >
-        <SheetContent
-          side="right"
-          className="admin-squircle-sheet-right flex w-full flex-col gap-0 border-l border-[#1e1e1e] bg-[#141414] p-0 text-[#e5e5e5] sm:max-w-[560px]"
-        >
-          {selectedOrder && (
-            <>
-              <SheetHeader
-                className="px-5 py-4 pr-12"
-                style={{ borderBottom: "1px solid #1e1e1e" }}
-              >
-                <div className="flex flex-wrap items-center gap-2">
-                  <SheetTitle
-                    className="font-mono text-[15px]"
-                    style={{ color: "#e5e5e5" }}
-                  >
-                    {selectedOrder.paymentReference || "Legacy order"}
-                  </SheetTitle>
-                  <Badge variant={orderStatusBadge(selectedOrder).variant}>
-                    {orderStatusBadge(selectedOrder).label}
-                  </Badge>
-                </div>
-                <SheetDescription style={{ color: "#666" }}>
-                  {selectedOrder.name} · ₹{selectedOrder.amount}
-                </SheetDescription>
-              </SheetHeader>
-
-              <div className="flex-1 space-y-4 overflow-y-auto overflow-x-hidden p-5">
-                {/* Customer & payment summary */}
-                <div
-                  className="admin-squircle-card space-y-2.5 border p-4 text-[12px]"
-                  style={{ background: "#0f0f0f", borderColor: "#222" }}
-                >
-                  <h3 className="text-[11px] font-medium uppercase tracking-wider text-[#666]">
-                    Payment summary
-                  </h3>
-                  <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-                    <div>
-                      <p className="text-[11px] text-[#666]">Student name</p>
-                      <p className="mt-0.5 font-medium text-[#e5e5e5]">
-                        {selectedOrder.name}
-                      </p>
-                    </div>
-                    <div>
-                      <p className="text-[11px] text-[#666]">Student email</p>
-                      <p className="mt-0.5 break-all text-[#ccc]">
-                        {selectedOrder.email}
-                      </p>
-                    </div>
-                    <div>
-                      <p className="text-[11px] text-[#666]">
-                        Paid to account
-                      </p>
-                      <p className="mt-0.5 text-[#ccc]">
-                        {selectedOrder.paymentAccount?.label ||
-                          "Legacy account"}
-                      </p>
-                    </div>
-                    <div>
-                      <p className="text-[11px] text-[#666]">Amount</p>
-                      <p
-                        className="mt-0.5 font-medium"
-                        style={{
-                          color: selectedOrder.approved ? "#34d399" : "#e5e5e5",
-                        }}
-                      >
-                        ₹{selectedOrder.amount}
-                      </p>
-                    </div>
-                    <div>
-                      <p className="text-[11px] text-[#666]">
-                        UTR / Bank reference
-                      </p>
-                      <p className="mt-0.5 break-all font-mono text-[11px] text-[#ccc]">
-                        {selectedOrder.bankReference ||
-                          selectedOrder.claimedBankReference ||
-                          "Not entered yet"}
-                      </p>
-                    </div>
-                    <div>
-                      <p className="text-[11px] text-[#666]">Order link ID</p>
-                      <p className="mt-0.5 break-all font-mono text-[11px] text-[#777]">
-                        {selectedOrder.token}
-                      </p>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Review reason & Clef/Jev advisory labels */}
-                {(selectedOrder.paymentReviewReason ||
-                  (selectedOrder.jevLabels &&
-                    selectedOrder.jevLabels.length > 0)) && (
-                  <div
-                    className="admin-squircle-card space-y-2 border p-4"
-                    style={{ background: "#0f0f0f", borderColor: "#222" }}
-                  >
-                    <h3 className="text-[11px] font-medium uppercase tracking-wider text-[#666]">
-                      Review notes &amp; AI suggestions
-                    </h3>
-                    {selectedOrder.paymentReviewReason && (
-                      <Alert variant="warning">
-                        <AlertTriangle />
-                        <AlertTitle>Needs manual check</AlertTitle>
-                        <AlertDescription>
-                          {selectedOrder.paymentReviewReason}
-                        </AlertDescription>
-                      </Alert>
-                    )}
-                    {selectedOrder.jevLabels?.map((jev, index) => {
-                      const labeler = jev.model?.startsWith("cloudflare:")
-                        ? "Clef"
-                        : "Jev";
-                      return (
-                        <div
-                          key={index}
-                          className="admin-squircle-sm flex flex-wrap items-center justify-between gap-2 border border-sky-500/20 bg-sky-500/5 px-3 py-2 text-[12px]"
-                          title={`${labeler} suggestion only${jev.model ? ` (${jev.model})` : ""}. It never approves or rejects an order.`}
-                        >
-                          <div className="flex items-center gap-2 text-sky-200">
-                            <Badge variant="info">{labeler}</Badge>
-                            <span className="font-semibold">{jev.label}</span>
-                            <span className="text-sky-300/80">
-                              ({(jev.confidence * 100).toFixed(0)}%)
-                            </span>
-                          </div>
-                          {jev.bankReference && (
-                            <span className="font-mono text-[11px] text-sky-300">
-                              {jev.bankReference}
-                            </span>
-                          )}
-                        </div>
-                      );
-                    })}
-                  </div>
-                )}
-
-                {/* Email delivery */}
-                <div
-                  className="admin-squircle-card space-y-2.5 border p-4"
-                  style={{ background: "#0f0f0f", borderColor: "#222" }}
-                >
-                  <h3 className="text-[11px] font-medium uppercase tracking-wider text-[#666]">
-                    Email notifications
-                  </h3>
-                  {selectedOrder.paymentEmails.length === 0 ? (
-                    <p className="text-[12px] text-[#666]">
-                      No confirmation or update emails sent yet.
-                    </p>
-                  ) : (
-                    <div className="space-y-2">
-                      {selectedOrder.paymentEmails.map((email) => (
-                        <div
-                          key={email.kind}
-                          className="admin-squircle-sm flex flex-wrap items-center justify-between gap-2 border border-[#1e1e1e] bg-[#141414] px-3 py-2 text-[12px]"
-                        >
-                          <div className="flex items-center gap-2">
-                            <span className="font-medium text-[#e5e5e5]">
-                              {email.kind}
-                            </span>
-                            <Badge
-                              variant={
-                                email.status === "FAILED"
-                                  ? "destructive"
-                                  : email.status === "SENT"
-                                    ? "success"
-                                    : "warning"
-                              }
-                            >
-                              {email.status}
-                            </Badge>
-                            <span className="text-[11px] text-[#666]">
-                              ({email.attempts} tr
-                              {email.attempts === 1 ? "y" : "ies"})
-                            </span>
-                          </div>
-                          {email.status === "FAILED" && (
-                            <button
-                              type="button"
-                              className={secondaryButtonClass}
-                              disabled={Boolean(busy)}
-                              onClick={() =>
-                                void runAction(async () => {
-                                  const result = await post(
-                                    "/api/breeze-admin/payments",
-                                    {
-                                      action: "retryEmail",
-                                      token: selectedOrder.token,
-                                      kind: email.kind,
-                                    }
-                                  );
-                                  setNotice({
-                                    variant: result.emailSent
-                                      ? "success"
-                                      : "warning",
-                                    title: result.emailSent
-                                      ? "Email sent"
-                                      : "Email failed",
-                                    message: result.emailSent
-                                      ? "Confirmation email delivered."
-                                      : result.emailError ||
-                                        "Could not send email.",
-                                  });
-                                  await reload();
-                                })
-                              }
-                            >
-                              Resend email
-                            </button>
-                          )}
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </div>
-
-                {/* Activity log */}
-                <div
-                  className="admin-squircle-card space-y-2.5 border p-4"
-                  style={{ background: "#0f0f0f", borderColor: "#222" }}
-                >
-                  <h3 className="text-[11px] font-medium uppercase tracking-wider text-[#666]">
-                    Activity log
-                  </h3>
-                  {selectedOrder.paymentAudits.length === 0 ? (
-                    <p className="text-[12px] text-[#666]">
-                      No activity logged yet.
-                    </p>
-                  ) : (
-                    <ul className="space-y-1.5 text-[12px]">
-                      {selectedOrder.paymentAudits.map((audit, index) => (
-                        <li
-                          key={index}
-                          className="flex flex-wrap items-center justify-between gap-2 border-b border-[#1a1a1a] pb-1.5 last:border-b-0 last:pb-0"
-                        >
-                          <span className="font-mono text-[11px] text-[#ccc]">
-                            {audit.action}
-                          </span>
-                          <span className="text-[11px] text-[#666]">
-                            {new Date(audit.createdAt).toLocaleString("en-IN")}
-                          </span>
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                </div>
-              </div>
-
-              <SheetFooter
-                className="flex-row flex-wrap items-center justify-between gap-2 px-5 py-3.5"
-                style={{
-                  background: "rgba(15, 15, 15, 0.7)",
-                  borderTop: "1px solid #1e1e1e",
-                }}
-              >
-                <Link
-                  className={secondaryButtonClass}
-                  title="Open the payment & QR status page the student sees"
-                  href={
-                    previewOnly
-                      ? "/payments/preview"
-                      : `/checkout?token=${selectedOrder.token}`
-                  }
-                >
-                  Student payment page
-                </Link>
-                <div className="flex flex-wrap items-center gap-2">
-                  {selectedOrder.approved && !previewOnly && (
-                    <Link
-                      className={primaryButtonClass}
-                      href={`/reciept/${selectedOrder.token}`}
-                    >
-                      View receipt
-                    </Link>
-                  )}
-                  {!selectedOrder.approved &&
-                    !selectedOrder.rejected &&
-                    !previewOnly && (
-                      <Link
-                        className={secondaryButtonClass}
-                        href="/admin/breeze-admin?tab=pending"
-                      >
-                        Review payment proof
-                      </Link>
-                    )}
-                </div>
-              </SheetFooter>
-            </>
-          )}
-        </SheetContent>
-      </Sheet>
+      {/* Sheet: Order details (summary, inline proof, bank ref, Clef/Jev labels, emails, audits) */}
+      <OrderDetailsSheet
+        order={selectedOrder}
+        onClose={() => setSelectedOrderToken(null)}
+        previewOnly={previewOnly}
+        busy={Boolean(busy)}
+        onRetryEmail={(token, kind) =>
+          void runAction(async () => {
+            const result = await post("/api/breeze-admin/payments", {
+              action: "retryEmail",
+              token,
+              kind,
+            });
+            setNotice({
+              variant: result.emailSent ? "success" : "warning",
+              title: result.emailSent ? "Email sent" : "Email failed",
+              message: result.emailSent
+                ? "Confirmation email delivered."
+                : result.emailError || "Could not send email.",
+            });
+            await reload();
+          })
+        }
+      />
 
       {/* Dialog: Add receiving account */}
       <Dialog
@@ -2261,7 +2042,7 @@ export default function PaymentsDashboard({
           </DialogHeader>
 
           <form onSubmit={addAccount}>
-            <div className="space-y-4 p-5">
+            <div className="space-y-4 p-3.5 sm:p-5">
               {accountFormError && (
                 <Alert variant="destructive">
                   <AlertCircle />

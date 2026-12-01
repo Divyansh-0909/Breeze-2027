@@ -116,7 +116,7 @@ export default function AddEvent({ curr_club }: { curr_club: Roles }) {
         </SheetHeader>
 
         <form action={handleSubmit} className="flex min-h-0 flex-1 flex-col">
-          <div className="flex-1 space-y-4 overflow-y-auto overflow-x-hidden p-5">
+          <div className="flex-1 space-y-4 overflow-y-auto overflow-x-hidden p-3.5 sm:p-5">
             {error && (
               <Alert variant="destructive">
                 <AlertCircle />

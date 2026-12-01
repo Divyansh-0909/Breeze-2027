@@ -64,7 +64,7 @@ export default function LoginPage() {
         backgroundSize: '64px 64px'
       }} />
 
-      <div className="relative w-full max-w-[400px] mx-4">
+      <div className="relative w-full max-w-[400px] mx-3 sm:mx-4">
         {/* Logo / Brand */}
         <div className="text-center mb-8">
           <div className="inline-flex items-center justify-center w-10 h-10 rounded-lg mb-4" style={{ background: '#1a1a1a', border: '1px solid #262626' }}>
@@ -83,7 +83,7 @@ export default function LoginPage() {
         </div>
 
         {/* Card */}
-        <div className="admin-squircle-panel p-6" style={{ background: '#141414', border: '1px solid #1e1e1e' }}>
+        <div className="admin-squircle-panel p-4 sm:p-6" style={{ background: '#141414', border: '1px solid #1e1e1e' }}>
           {errorMsg && (
             <Alert variant="destructive" className="mb-4">
               <AlertCircle />

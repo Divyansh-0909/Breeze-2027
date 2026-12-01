@@ -36,9 +36,9 @@ export default function ClubEventsReadOnly({
 
   return (
     <>
-      <div className="px-8 py-6 max-w-[1200px]">
+      <div className="px-3 py-4 sm:px-8 sm:py-6 max-w-[1200px]">
         {/* Header */}
-        <div className="mb-6">
+        <div className="mb-4 sm:mb-6">
           <h1 className="text-[18px] font-semibold tracking-[-0.02em]" style={{ color: '#e5e5e5' }}>
             {clubName}
           </h1>
@@ -48,8 +48,8 @@ export default function ClubEventsReadOnly({
         </div>
 
         {/* Stats Cards */}
-        <div className="grid grid-cols-3 gap-4 mb-6">
-          <div className="admin-squircle-card px-4 py-3" style={{ background: '#141414', border: '1px solid #1e1e1e' }}>
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 sm:gap-4 mb-4 sm:mb-6">
+          <div className="admin-squircle-card px-3 py-2.5 sm:px-4 sm:py-3" style={{ background: '#141414', border: '1px solid #1e1e1e' }}>
             <div className="flex items-center gap-2 mb-1">
               <div className="w-6 h-6 rounded flex items-center justify-center" style={{ background: 'rgba(129,140,248,0.1)' }}>
                 <TrendingUp size={13} style={{ color: '#818cf8' }} />
@@ -58,7 +58,7 @@ export default function ClubEventsReadOnly({
             </div>
             <p className="text-[22px] font-semibold" style={{ color: '#e5e5e5' }}>{events.length}</p>
           </div>
-          <div className="admin-squircle-card px-4 py-3" style={{ background: '#141414', border: '1px solid #1e1e1e' }}>
+          <div className="admin-squircle-card px-3 py-2.5 sm:px-4 sm:py-3" style={{ background: '#141414', border: '1px solid #1e1e1e' }}>
             <div className="flex items-center gap-2 mb-1">
               <div className="w-6 h-6 rounded flex items-center justify-center" style={{ background: 'rgba(52,211,153,0.1)' }}>
                 <Ticket size={13} style={{ color: '#34d399' }} />
@@ -67,7 +67,7 @@ export default function ClubEventsReadOnly({
             </div>
             <p className="text-[22px] font-semibold" style={{ color: '#34d399' }}>{totalTicketsSold}</p>
           </div>
-          <div className="admin-squircle-card px-4 py-3" style={{ background: '#141414', border: '1px solid #1e1e1e' }}>
+          <div className="admin-squircle-card px-3 py-2.5 sm:px-4 sm:py-3" style={{ background: '#141414', border: '1px solid #1e1e1e' }}>
             <div className="flex items-center gap-2 mb-1">
               <div className="w-6 h-6 rounded flex items-center justify-center" style={{ background: 'rgba(251,191,36,0.1)' }}>
                 <DollarSign size={13} style={{ color: '#fbbf24' }} />
