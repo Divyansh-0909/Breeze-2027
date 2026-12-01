@@ -1,4 +1,7 @@
-import type { ReactNode } from "react";
+"use client";
+
+import { useEffect, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { AlertCircle, AlertTriangle, CheckCircle2, Info, ShieldAlert, X } from "lucide-react";
 import {
   Alert,
@@ -9,15 +12,26 @@ import {
 
 export type FloatingAlertVariant = "default" | "destructive" | "success" | "warning" | "info";
 
-/** Fixed top-right floating alert container stacked above modals and sheets without shifting layout. */
+/** Fixed top-right floating alert container portaled to document.body above modals, headers, and sheets. */
 export function FloatingAlertStack({ children }: { children: ReactNode }) {
-  return (
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
+  if (!mounted || typeof document === "undefined") {
+    return null;
+  }
+
+  return createPortal(
     <div
       aria-live="polite"
-      className="pointer-events-none fixed right-4 top-14 z-[400] flex w-[calc(100%-2rem)] max-w-md flex-col gap-2"
+      className="pointer-events-none fixed right-4 top-14 z-[500] flex w-[calc(100vw-2rem)] max-w-sm flex-col gap-2 sm:right-5"
     >
       {children}
-    </div>
+    </div>,
+    document.body
   );
 }
 
@@ -47,11 +61,13 @@ export function FloatingStatusAlert({
   return (
     <Alert
       variant={variant}
-      className="pointer-events-auto shadow-2xl shadow-black/80 animate-in fade-in slide-in-from-top-2 duration-150"
+      className="pointer-events-auto min-w-0 overflow-hidden shadow-2xl shadow-black/80 animate-in fade-in slide-in-from-top-2 duration-150"
     >
       <Icon />
-      <AlertTitle>{title}</AlertTitle>
-      <AlertDescription>{message}</AlertDescription>
+      <AlertTitle className="min-w-0 break-words">{title}</AlertTitle>
+      <AlertDescription className="min-w-0 break-words [overflow-wrap:anywhere]">
+        {message}
+      </AlertDescription>
       <AlertAction>
         <button
           type="button"

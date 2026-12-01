@@ -269,9 +269,32 @@ export default function PaymentsDashboard({
 
   const request = useCallback(async (url: string, options?: RequestInit) => {
     const response = await fetch(url, options);
-    const data = await response.json();
-    if (!response.ok) throw new Error(data.error || "The request failed.");
-    return data;
+    const rawText = await response.text();
+    let parsed: { error?: unknown } | undefined;
+    try {
+      parsed = rawText ? JSON.parse(rawText) : {};
+    } catch {
+      if (!response.ok) {
+        if (response.status === 413) {
+          throw new Error(
+            "File exceeds the upload request limit (4.5 MB). Split the statement into smaller files or export CSV."
+          );
+        }
+        throw new Error(
+          rawText.trim().slice(0, 180) ||
+            `Request failed (${response.status}).`
+        );
+      }
+      throw new Error("The server returned an invalid JSON response.");
+    }
+    if (!response.ok) {
+      throw new Error(
+        typeof parsed?.error === "string" && parsed.error
+          ? parsed.error
+          : `Request failed (${response.status}).`
+      );
+    }
+    return parsed as ReturnType<Response["json"]> extends Promise<infer T> ? T : never;
   }, []);
 
   const reload = useCallback(async () => {
@@ -463,6 +486,7 @@ export default function PaymentsDashboard({
     event.preventDefault();
     setBusy("extract");
     setError("");
+    setNotice(null);
     setNormalized(null);
     setDraft(null);
     setAccountConfirmed(false);

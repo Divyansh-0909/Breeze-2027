@@ -177,8 +177,11 @@ export class MinimalDOMMatrix {
   toFloat64Array() { return new Float64Array([this.a, this.b, 0, 0, this.c, this.d, 0, 0, 0, 0, 1, 0, this.e, this.f, 0, 1]); }
 }
 
-/** Ensures DOMMatrix/Canvas globals exist in Node/serverless environments before importing pdf-parse/pdfjs-dist. */
-export async function ensurePdfRuntimeGlobals() {
+let cachedPdfWorkerUrl: string | undefined;
+let cachedWorkerMessageHandler: unknown;
+
+/** Ensures DOMMatrix/Canvas and pdf.js worker globals exist in Node/serverless environments before importing pdf-parse/pdfjs-dist. */
+export async function ensurePdfRuntimeGlobals(): Promise<string | undefined> {
   const g = globalThis as Record<string, unknown>;
   if (typeof g.DOMMatrix !== "function" || typeof g.ImageData !== "function" || typeof g.Path2D !== "function") {
     try {
@@ -193,11 +196,62 @@ export async function ensurePdfRuntimeGlobals() {
   if (typeof g.DOMMatrix !== "function") {
     g.DOMMatrix = MinimalDOMMatrix;
   }
+
+  const currentWorker = g.pdfjsWorker as { WorkerMessageHandler?: unknown } | undefined;
+  if (typeof currentWorker?.WorkerMessageHandler !== "function") {
+    if (typeof cachedWorkerMessageHandler === "function") {
+      g.pdfjsWorker = { WorkerMessageHandler: cachedWorkerMessageHandler };
+    } else {
+      let workerUrl: string | undefined;
+      try {
+        // @ts-expect-error -- pdf-parse/worker subpath export isn't resolved under TS moduleResolution: "node"
+        const { getData } = (await import("pdf-parse/worker")) as {
+          getData?: () => string;
+        };
+        workerUrl = typeof getData === "function" ? getData() : undefined;
+      } catch {
+        // pdf-parse/worker statically imports @napi-rs/canvas; extract its inlined data-URL worker as a pure-JS fallback.
+        try {
+          const nodeModule = await import("node:module");
+          const createRequire =
+            (nodeModule as unknown as { createRequire?: typeof nodeModule.default.createRequire })
+              .createRequire ?? nodeModule.default.createRequire;
+          const { readFile } = await import("node:fs/promises");
+          const path = await import("node:path");
+          const req = createRequire(import.meta.url);
+          const workerFile = path.resolve(
+            path.dirname(req.resolve("pdf-parse")),
+            "../../worker/esm/index.js"
+          );
+          const workerSource = await readFile(workerFile, "utf8");
+          const match = workerSource.match(/"(data:text\/javascript;base64,[^"]+)"/);
+          workerUrl = match?.[1];
+        } catch {
+          workerUrl = undefined;
+        }
+      }
+      if (workerUrl) {
+        cachedPdfWorkerUrl = workerUrl;
+        const workerMod = (await import(/* webpackIgnore: true */ workerUrl)) as {
+          WorkerMessageHandler?: unknown;
+        };
+        if (typeof workerMod.WorkerMessageHandler === "function") {
+          cachedWorkerMessageHandler = workerMod.WorkerMessageHandler;
+          g.pdfjsWorker = { WorkerMessageHandler: workerMod.WorkerMessageHandler };
+        }
+      }
+    }
+  }
+
+  return cachedPdfWorkerUrl;
 }
 
 export async function pdfGrid(data: Uint8Array): Promise<StatementGrid> {
-  await ensurePdfRuntimeGlobals();
+  const workerUrl = await ensurePdfRuntimeGlobals();
   const { PDFParse } = await import("pdf-parse");
+  if (workerUrl && typeof PDFParse.setWorker === "function") {
+    PDFParse.setWorker(workerUrl);
+  }
   const parser = new PDFParse({ data });
   try {
     const info = await parser.getInfo();

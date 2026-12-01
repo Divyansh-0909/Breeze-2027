@@ -6,6 +6,17 @@ module.exports = {
     NEXT_PUBLIC_GULLYVERSE_WIP_DEFAULT: process.env.VERCEL_GIT_COMMIT_REF === 'work-in-progress-2027' ? '1' : '0',
   },
   serverExternalPackages: ['pdf-parse', '@napi-rs/canvas', 'tesseract.js', 'tesseract.js-core'],
+  outputFileTracingIncludes: {
+    '/api/breeze-admin/payments/statements': [
+      './node_modules/pdf-parse/**/*',
+      './node_modules/pdfjs-dist/legacy/build/**/*',
+      './node_modules/.pnpm/pdfjs-dist@*/node_modules/pdfjs-dist/legacy/build/**/*',
+      './node_modules/@napi-rs/**/*',
+      './node_modules/.pnpm/@napi-rs+*/**/*',
+      './node_modules/tesseract.js/**/*',
+      './node_modules/tesseract.js-core/**/*',
+    ],
+  },
   experimental: {
     serverActions: {
       bodySizeLimit: '5mb',
