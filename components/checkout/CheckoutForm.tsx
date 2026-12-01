@@ -4,7 +4,17 @@ import { useEffect, useState } from "react";
 import QRCode from "qrcode";
 import Link from "next/link";
 import Image from "next/image";
-import { detectUpiPlatform, upiAppPaymentLinks, type UpiPlatform } from "@/lib/payments/upi-links";
+import { Check, Copy, Download, Share2 } from "lucide-react";
+
+function dataUrlToPngFile(dataUrl: string, filename: string): File {
+  const [, base64 = ""] = dataUrl.split(",");
+  const binary = atob(base64);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i += 1) {
+    bytes[i] = binary.charCodeAt(i);
+  }
+  return new File([bytes], filename, { type: "image/png" });
+}
 
 export type CheckoutProps = {
   token: string; amount: string; reference: string | null; prepared: boolean;
@@ -33,12 +43,18 @@ export function CheckoutForm(props: CheckoutProps) {
   const [bankReference, setBankReference] = useState("");
   const [proof, setProof] = useState<File | null>(null);
   const [readingProof, setReadingProof] = useState(false);
-  const [upiPlatform, setUpiPlatform] = useState<UpiPlatform>("other");
-  const [fallbackUrl, setFallbackUrl] = useState<string | undefined>(undefined);
+  const [canShareQr, setCanShareQr] = useState(false);
+  const [copiedField, setCopiedField] = useState<"upi" | "amount" | "note" | null>(null);
   useEffect(() => {
     setReady(true);
-    setUpiPlatform(detectUpiPlatform(navigator.userAgent, navigator.maxTouchPoints));
-    setFallbackUrl(`${window.location.origin}${window.location.pathname}${window.location.search}#qr-fallback`);
+    try {
+      if (typeof navigator !== "undefined" && typeof navigator.share === "function" && typeof navigator.canShare === "function") {
+        const probe = new File([new Uint8Array([1])], "qr.png", { type: "image/png" });
+        setCanShareQr(navigator.canShare({ files: [probe] }));
+      }
+    } catch {
+      setCanShareQr(false);
+    }
   }, []);
 
   useEffect(() => {
@@ -116,7 +132,39 @@ export function CheckoutForm(props: CheckoutProps) {
     finally { setBusy(false); }
   }
 
-  const appLinks = !props.preview && paymentUrl ? upiAppPaymentLinks(paymentUrl, upiPlatform, fallbackUrl) : [];
+  const qrFilename = reference ? `breeze-${reference.toLowerCase()}-qr.png` : "breeze-upi-qr.png";
+  const upiDisplay = props.upiId || "demo@invalid";
+  const noteDisplay = `BREEZE ${reference}`;
+
+  async function shareQrCode() {
+    if (!qr) return;
+    try {
+      const file = dataUrlToPngFile(qr, qrFilename);
+      if (!navigator.canShare?.({ files: [file] })) return;
+      const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+      await navigator.share(
+        isIOS
+          ? { files: [file] }
+          : { title: "Pay via UPI QR", text: `Pay ₹${props.amount} · ${noteDisplay}`, files: [file] }
+      );
+    } catch (err) {
+      if (err instanceof DOMException && err.name === "AbortError") return;
+      setError("Could not open share sheet. Use Save QR or copy the UPI details below.");
+    }
+  }
+
+  async function copyField(field: "upi" | "amount" | "note", value: string) {
+    try {
+      await navigator.clipboard.writeText(value);
+      setCopiedField(field);
+      window.setTimeout(() => {
+        setCopiedField(current => (current === field ? null : current));
+      }, 2000);
+    } catch {
+      setError("Copy failed. Please select and copy the text manually.");
+    }
+  }
+
   const approved = status === "APPROVED" || status === "APPROVED_REVIEW_REQUIRED", rejected = status === "REJECTED";
   return (
     <section className="mx-auto max-w-2xl px-5 py-12 text-white">
@@ -159,27 +207,62 @@ export function CheckoutForm(props: CheckoutProps) {
               <>
               <div id="qr-fallback">
                 <p className="text-center text-sm text-white/70">Pay to <strong className="text-white">{props.payeeName || "Sample recipient"}</strong></p>
-                <p className="mb-4 break-all text-center text-sm">{props.upiId || "demo@invalid"}</p>
-                {qr && <Image src={qr} alt={props.preview ? "Non-payment preview QR" : "UPI QR for this order"} width={300} height={300} unoptimized className="mx-auto rounded-xl bg-white" />}
-                <p className="mt-4 text-center text-sm text-white/70">Check the recipient and amount in your UPI app. Keep the note <strong className="text-white">BREEZE {reference}</strong>.</p>
-              </div>
-              {!props.preview && appLinks.length > 0 && (
-                <div className="mt-5 rounded-xl border border-white/15 bg-black/20 p-4" aria-label="Choose UPI app">
-                  <p className="mb-3 text-sm font-medium text-[#ffbc00]">Choose UPI app</p>
-                  <div className="grid grid-cols-2 gap-3">
-                    {appLinks.map(app => (
+                <p className="mb-4 break-all text-center text-sm">{upiDisplay}</p>
+                {qr && (
+                  <>
+                    <Image src={qr} alt={props.preview ? "Non-payment preview QR" : "UPI QR for this order"} width={300} height={300} unoptimized className="mx-auto rounded-xl bg-white" />
+                    <div className="mt-4 flex flex-wrap items-center justify-center gap-2.5">
+                      {canShareQr && (
+                        <button
+                          type="button"
+                          onClick={() => void shareQrCode()}
+                          className="inline-flex items-center gap-2 rounded-xl border border-[#ffbc00]/70 px-4 py-2.5 text-sm font-medium text-[#ffbc00] transition hover:bg-[#ffbc00]/10"
+                        >
+                          <Share2 className="h-4 w-4" />
+                          Share / Save QR
+                        </button>
+                      )}
                       <a
-                        key={app.id}
-                        href={app.href}
-                        className="rounded-xl border border-[#ffbc00]/70 px-4 py-3 text-center text-sm font-medium text-[#ffbc00] transition hover:bg-[#ffbc00]/10"
+                        href={qr}
+                        download={qrFilename}
+                        className="inline-flex items-center gap-2 rounded-xl border border-white/20 px-4 py-2.5 text-sm font-medium text-white/90 transition hover:bg-white/10"
                       >
-                        {app.label}
+                        <Download className="h-4 w-4" />
+                        Download QR
                       </a>
-                    ))}
-                  </div>
-                  <p className="mt-3 text-xs text-white/60">Use the QR above for other UPI apps, or as a fallback if a button cannot open its app.</p>
+                    </div>
+                  </>
+                )}
+                <p className="mt-4 text-center text-sm text-white/70">Check the recipient and amount in your UPI app. Keep the note <strong className="text-white">{noteDisplay}</strong>.</p>
+              </div>
+              <div className="mt-5 rounded-xl border border-white/15 bg-black/20 p-4 space-y-2.5" aria-label="Pay manually with UPI details">
+                <p className="text-xs font-medium uppercase tracking-wider text-white/60">Paying on the same phone?</p>
+                <p className="text-xs text-white/60">
+                  Save or share the QR above and choose <strong className="text-white/90">Scan from Gallery</strong> in your UPI app, or copy the details below:
+                </p>
+                <div className="space-y-2 pt-1">
+                  {[
+                    { key: "upi" as const, label: "UPI ID", display: upiDisplay, copyValue: upiDisplay },
+                    { key: "amount" as const, label: "Amount", display: `₹${Number(props.amount).toLocaleString("en-IN", { minimumFractionDigits: 2 })}`, copyValue: String(props.amount) },
+                    { key: "note" as const, label: "Note", display: noteDisplay, copyValue: noteDisplay },
+                  ].map(item => (
+                    <div key={item.key} className="flex items-center justify-between gap-3 rounded-lg border border-white/10 bg-black/30 px-3 py-2">
+                      <div className="min-w-0">
+                        <p className="text-[11px] uppercase tracking-wider text-white/50">{item.label}</p>
+                        <p className="truncate font-mono text-xs text-white/90">{item.display}</p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => void copyField(item.key, item.copyValue)}
+                        className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-white/15 px-2.5 py-1.5 text-xs font-medium text-[#ffbc00] transition hover:bg-white/10"
+                      >
+                        {copiedField === item.key ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
+                        {copiedField === item.key ? "Copied" : "Copy"}
+                      </button>
+                    </div>
+                  ))}
                 </div>
-              )}
+              </div>
                 <form onSubmit={reportPayment} className="mt-7 space-y-4">
                   <details className="rounded-xl border border-white/15 p-4" open={!props.noteVerified}>
                     <summary className="cursor-pointer font-medium">Add a bank reference or receipt</summary>

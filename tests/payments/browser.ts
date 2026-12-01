@@ -45,6 +45,13 @@ async function main() {
     assert.match(firstOptionText, /^All accounts/);
     await page.getByRole("listbox").getByRole("option", { name: /Sample receiving account/ }).click();
     await page.getByRole("button", { name: "Recheck" }).click();
+    const mobileAlertRect = await page.locator('[aria-live="polite"]').evaluate(el => {
+      const rect = el.getBoundingClientRect();
+      return { parentTag: el.parentElement?.tagName, top: rect.top, right: rect.right, width: rect.width, innerWidth: window.innerWidth };
+    });
+    assert.equal(mobileAlertRect.parentTag, "BODY");
+    assert.ok(mobileAlertRect.top >= 48 && mobileAlertRect.top <= 64, `Unexpected mobile alert top: ${mobileAlertRect.top}`);
+    assert.ok(mobileAlertRect.right <= mobileAlertRect.innerWidth + 1 && mobileAlertRect.width <= 384, `Unexpected mobile alert rect: ${JSON.stringify(mobileAlertRect)}`);
     await page.getByRole("combobox", { name: "Filter queue by account" }).click();
     await page.getByRole("listbox").getByRole("option", { name: /All accounts/ }).click();
     await page.getByRole("button", { name: /Open details for BZ27ABCDEFGHJK/ }).click();
@@ -66,6 +73,12 @@ async function main() {
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1));
     await page.screenshot({ path: `${artifactDir}/admin-mobile.png`, fullPage: true });
     await page.setViewportSize({ width: 1440, height: 1000 });
+    const desktopAlertRect = await page.locator('[aria-live="polite"]').evaluate(el => {
+      const rect = el.getBoundingClientRect();
+      return { top: rect.top, right: rect.right, left: rect.left, width: rect.width, innerWidth: window.innerWidth };
+    });
+    assert.ok(desktopAlertRect.top >= 48 && desktopAlertRect.top <= 64, `Unexpected desktop alert top: ${desktopAlertRect.top}`);
+    assert.ok(desktopAlertRect.left >= desktopAlertRect.innerWidth - 420 && desktopAlertRect.right <= desktopAlertRect.innerWidth && desktopAlertRect.width <= 384, `Unexpected desktop alert rect: ${JSON.stringify(desktopAlertRect)}`);
     await page.screenshot({ path: `${artifactDir}/admin-desktop.png`, fullPage: true });
     assert.deepEqual(errors, []);
     assert.deepEqual(mutations, []);
