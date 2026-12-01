@@ -1,11 +1,5 @@
 "use client";
 import { Button } from "@/components/ui/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -15,12 +9,20 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetFooter,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet";
 import { Textarea } from "@/components/ui/textarea";
 import { EventItem, Roles } from "@prisma/client";
 import { useEffect, useState } from "react";
 import { updateEvent } from "./actions";
 import { useRouter } from "next/navigation";
-import { AlertCircle } from "lucide-react";
+import { AlertCircle, Loader2 } from "lucide-react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 
 export function EditEventDialog({
@@ -37,138 +39,280 @@ export function EditEventDialog({
   const [eventData, setEventData] = useState<EventItem | null>(null);
   const [isMultiDay, setIsMultiDay] = useState(false);
   const [hasPairPricing, setHasPairPricing] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState("");
+  const [formSession, setFormSession] = useState(0);
   const router = useRouter();
 
   useEffect(() => {
+    if (!event) {
+      setEventData(null);
+      return;
+    }
     setEventData(event);
-    setIsMultiDay(!!event?.event_end_date);
-    setHasPairPricing(!!event?.event_pair_price);
-    setError("");
-  }, [event]);
-
-  if (!eventData) return null;
+    if (open) {
+      setIsMultiDay(!!event.event_end_date);
+      setHasPairPricing(!!event.event_pair_price);
+      setError("");
+      setIsSubmitting(false);
+      setFormSession((n) => n + 1);
+    }
+  }, [event, open]);
 
   const inputStyle = {
-    background: '#0a0a0a',
-    border: '1px solid #262626',
-    color: '#e5e5e5',
+    background: "#0a0a0a",
+    border: "1px solid #262626",
+    color: "#e5e5e5",
   };
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-[520px] max-h-[90vh] overflow-y-auto p-0 gap-0" style={{ background: '#141414', border: '1px solid #1e1e1e', color: '#e5e5e5' }}>
-        <DialogHeader className="px-5 py-4" style={{ borderBottom: '1px solid #1e1e1e' }}>
-          <DialogTitle className="text-[15px] font-semibold tracking-[-0.01em]" style={{ color: '#e5e5e5' }}>
-            Edit Event
-          </DialogTitle>
-          <p className="text-[12px] mt-1" style={{ color: '#666' }}>Update event details</p>
-        </DialogHeader>
+    <Sheet open={open && Boolean(eventData)} onOpenChange={onOpenChange}>
+      <SheetContent
+        side="right"
+        className="admin-squircle-sheet-right flex w-full flex-col gap-0 border-l border-[#1e1e1e] bg-[#141414] p-0 text-[#e5e5e5] sm:max-w-[540px]"
+      >
+        {eventData && (
+          <>
+            <SheetHeader
+              className="px-3.5 py-3 pr-12 text-left sm:px-5 sm:py-4"
+              style={{ borderBottom: "1px solid #1e1e1e" }}
+            >
+              <SheetTitle
+                className="text-[15px] font-semibold tracking-[-0.01em]"
+                style={{ color: "#e5e5e5" }}
+              >
+                Edit Event
+              </SheetTitle>
+              <SheetDescription className="text-[12px]" style={{ color: "#666" }}>
+                {eventData.event_name} · Update event details
+              </SheetDescription>
+            </SheetHeader>
 
-        {error && (
-          <div className="mx-5 mt-4">
-            <Alert variant="destructive">
-              <AlertCircle />
-              <AlertTitle>Could not update event</AlertTitle>
-              <AlertDescription>{error}</AlertDescription>
-            </Alert>
-          </div>
+            <form
+              key={`${eventData.id}-${formSession}`}
+              onSubmit={async (e) => {
+                e.preventDefault();
+                if (isSubmitting) return;
+                setIsSubmitting(true);
+                setError("");
+                try {
+                  const formData = new FormData(e.target as HTMLFormElement);
+                  const result = await updateEvent(eventData.id, formData);
+                  if (result.success) {
+                    router.refresh();
+                    onOpenChange(false);
+                  } else {
+                    setError(result.error || "Failed to update event");
+                  }
+                } catch {
+                  setError("An unexpected error occurred");
+                } finally {
+                  setIsSubmitting(false);
+                }
+              }}
+              className="flex min-h-0 flex-1 flex-col"
+            >
+              <div className="flex-1 space-y-3 overflow-y-auto overflow-x-hidden p-3 sm:space-y-4 sm:p-5">
+                {error && (
+                  <Alert variant="destructive">
+                    <AlertCircle />
+                    <AlertTitle>Could not update event</AlertTitle>
+                    <AlertDescription>{error}</AlertDescription>
+                  </Alert>
+                )}
+
+                <input type="hidden" name="event_org" value={curr_club.club_name} />
+
+                <div className="space-y-1.5">
+                  <Label className="text-[12px] font-medium" style={{ color: "#888" }} htmlFor="event_name">
+                    Event Name
+                  </Label>
+                  <Input
+                    id="event_name"
+                    name="event_name"
+                    defaultValue={eventData.event_name}
+                    disabled={isSubmitting}
+                    className="admin-squircle-sm h-8 text-[13px]"
+                    style={inputStyle}
+                  />
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label className="text-[12px] font-medium" style={{ color: "#888" }} htmlFor="event_description">
+                    Description
+                  </Label>
+                  <Textarea
+                    id="event_description"
+                    name="event_description"
+                    defaultValue={eventData.event_description}
+                    rows={3}
+                    disabled={isSubmitting}
+                    className="admin-squircle-sm min-h-[80px] resize-none text-[13px]"
+                    style={inputStyle}
+                  />
+                </div>
+
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="space-y-1.5">
+                    <Label className="text-[12px] font-medium" style={{ color: "#888" }} htmlFor="event_price">
+                      Price (₹)
+                    </Label>
+                    <Input
+                      id="event_price"
+                      name="event_price"
+                      type="number"
+                      defaultValue={eventData.event_price}
+                      disabled={isSubmitting}
+                      className="admin-squircle-sm h-8 text-[13px]"
+                      style={inputStyle}
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label className="text-[12px] font-medium" style={{ color: "#888" }} htmlFor="event_venue">
+                      Venue
+                    </Label>
+                    <Input
+                      id="event_venue"
+                      name="event_venue"
+                      defaultValue={eventData.event_venue || ""}
+                      disabled={isSubmitting}
+                      className="admin-squircle-sm h-8 text-[13px]"
+                      style={inputStyle}
+                    />
+                  </div>
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label className="text-[12px] font-medium" style={{ color: "#888" }} htmlFor="event_date">
+                    Start Date
+                  </Label>
+                  <Input
+                    id="event_date"
+                    name="event_date"
+                    type="text"
+                    defaultValue={eventData.event_date || ""}
+                    disabled={isSubmitting}
+                    className="admin-squircle-sm h-8 text-[13px]"
+                    style={inputStyle}
+                  />
+                </div>
+
+                {/* Multi-day */}
+                <div className="admin-squircle-card p-3" style={{ background: "#0f0f0f", border: "1px solid #1e1e1e" }}>
+                  <label className="flex cursor-pointer items-center gap-2">
+                    <input
+                      type="checkbox"
+                      checked={isMultiDay}
+                      onChange={(e) => setIsMultiDay(e.target.checked)}
+                      disabled={isSubmitting}
+                      className="admin-squircle-xs h-3.5 w-3.5"
+                      style={{ accentColor: "#e5e5e5" }}
+                    />
+                    <span className="text-[12px] font-medium" style={{ color: "#aaa" }}>
+                      Multi-day event
+                    </span>
+                  </label>
+                  {isMultiDay && (
+                    <div className="mt-3 space-y-1.5">
+                      <Label className="text-[12px] font-medium" style={{ color: "#888" }}>
+                        End Date
+                      </Label>
+                      <Input
+                        name="event_end_date"
+                        type="text"
+                        defaultValue={eventData.event_end_date || ""}
+                        disabled={isSubmitting}
+                        className="admin-squircle-sm h-8 text-[13px]"
+                        style={inputStyle}
+                      />
+                    </div>
+                  )}
+                </div>
+
+                {/* Pair pricing */}
+                <div className="admin-squircle-card p-3" style={{ background: "#0f0f0f", border: "1px solid #1e1e1e" }}>
+                  <label className="flex cursor-pointer items-center gap-2">
+                    <input
+                      type="checkbox"
+                      checked={hasPairPricing}
+                      onChange={(e) => setHasPairPricing(e.target.checked)}
+                      disabled={isSubmitting}
+                      className="admin-squircle-xs h-3.5 w-3.5"
+                      style={{ accentColor: "#e5e5e5" }}
+                    />
+                    <span className="text-[12px] font-medium" style={{ color: "#aaa" }}>
+                      Pair ticket pricing
+                    </span>
+                  </label>
+                  {hasPairPricing && (
+                    <div className="mt-3 space-y-1.5">
+                      <Label className="text-[12px] font-medium" style={{ color: "#888" }}>
+                        Pair Price (₹)
+                      </Label>
+                      <Input
+                        name="event_pair_price"
+                        type="number"
+                        defaultValue={eventData.event_pair_price || ""}
+                        disabled={isSubmitting}
+                        className="admin-squircle-sm h-8 text-[13px]"
+                        style={inputStyle}
+                      />
+                    </div>
+                  )}
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label className="text-[12px] font-medium" style={{ color: "#888" }} htmlFor="event_type">
+                    Event Type
+                  </Label>
+                  <Select name="event_type" defaultValue={eventData.event_type || "Cultural"} disabled={isSubmitting}>
+                    <SelectTrigger className="h-8 text-[13px]">
+                      <SelectValue placeholder="Select type" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="Cultural">Cultural</SelectItem>
+                      <SelectItem value="Technical">Technical</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+              </div>
+
+              <SheetFooter
+                className="flex-row gap-2 px-3.5 py-3 sm:px-5 sm:py-3.5"
+                style={{
+                  background: "rgba(15, 15, 15, 0.7)",
+                  borderTop: "1px solid #1e1e1e",
+                }}
+              >
+                <Button
+                  type="button"
+                  onClick={() => onOpenChange(false)}
+                  disabled={isSubmitting}
+                  className="admin-squircle-sm h-8 flex-1 cursor-pointer text-[13px] font-medium"
+                  style={{ background: "transparent", border: "1px solid #262626", color: "#888" }}
+                >
+                  Cancel
+                </Button>
+                <Button
+                  type="submit"
+                  disabled={isSubmitting}
+                  className="admin-squircle-sm h-8 flex-1 cursor-pointer text-[13px] font-medium"
+                  style={{ background: "#e5e5e5", color: "#0a0a0a" }}
+                >
+                  {isSubmitting ? (
+                    <span className="flex items-center gap-2">
+                      <Loader2 size={14} className="animate-spin" />
+                      Saving…
+                    </span>
+                  ) : (
+                    "Save Changes"
+                  )}
+                </Button>
+              </SheetFooter>
+            </form>
+          </>
         )}
-
-        <form
-          onSubmit={async (e) => {
-            e.preventDefault();
-            setError("");
-            const formData = new FormData(e.target as HTMLFormElement);
-            const result = await updateEvent(eventData.id, formData);
-            if (result.success) {
-              router.refresh();
-              onOpenChange(false);
-            } else {
-              setError(result.error || "Failed to update event");
-            }
-          }}
-          className="p-3.5 sm:p-5 space-y-4"
-        >
-          <input type="hidden" name="event_org" value={curr_club.club_name} />
-
-          <div className="space-y-1.5">
-            <Label className="text-[12px] font-medium" style={{ color: '#888' }} htmlFor="event_name">Event Name</Label>
-            <Input id="event_name" name="event_name" defaultValue={eventData.event_name} className="admin-squircle-sm h-8 text-[13px]" style={inputStyle} />
-          </div>
-
-          <div className="space-y-1.5">
-            <Label className="text-[12px] font-medium" style={{ color: '#888' }} htmlFor="event_description">Description</Label>
-            <Textarea id="event_description" name="event_description" defaultValue={eventData.event_description} rows={3} className="admin-squircle-sm text-[13px] resize-none" style={inputStyle} />
-          </div>
-
-          <div className="grid grid-cols-2 gap-3">
-            <div className="space-y-1.5">
-              <Label className="text-[12px] font-medium" style={{ color: '#888' }} htmlFor="event_price">Price (₹)</Label>
-              <Input id="event_price" name="event_price" type="number" defaultValue={eventData.event_price} className="admin-squircle-sm h-8 text-[13px]" style={inputStyle} />
-            </div>
-            <div className="space-y-1.5">
-              <Label className="text-[12px] font-medium" style={{ color: '#888' }} htmlFor="event_venue">Venue</Label>
-              <Input id="event_venue" name="event_venue" defaultValue={eventData.event_venue || ""} className="admin-squircle-sm h-8 text-[13px]" style={inputStyle} />
-            </div>
-          </div>
-
-          <div className="space-y-1.5">
-            <Label className="text-[12px] font-medium" style={{ color: '#888' }} htmlFor="event_date">Start Date</Label>
-            <Input id="event_date" name="event_date" type="text" defaultValue={eventData.event_date || ""} className="admin-squircle-sm h-8 text-[13px]" style={inputStyle} />
-          </div>
-
-          {/* Multi-day */}
-          <div className="admin-squircle-card p-3" style={{ background: '#0f0f0f', border: '1px solid #1e1e1e' }}>
-            <label className="flex items-center gap-2 cursor-pointer">
-              <input type="checkbox" checked={isMultiDay} onChange={(e) => setIsMultiDay(e.target.checked)} className="admin-squircle-xs w-3.5 h-3.5" style={{ accentColor: '#e5e5e5' }} />
-              <span className="text-[12px] font-medium" style={{ color: '#aaa' }}>Multi-day event</span>
-            </label>
-            {isMultiDay && (
-              <div className="mt-3 space-y-1.5">
-                <Label className="text-[12px] font-medium" style={{ color: '#888' }}>End Date</Label>
-                <Input name="event_end_date" type="text" defaultValue={eventData.event_end_date || ""} className="admin-squircle-sm h-8 text-[13px]" style={inputStyle} />
-              </div>
-            )}
-          </div>
-
-          {/* Pair pricing */}
-          <div className="admin-squircle-card p-3" style={{ background: '#0f0f0f', border: '1px solid #1e1e1e' }}>
-            <label className="flex items-center gap-2 cursor-pointer">
-              <input type="checkbox" checked={hasPairPricing} onChange={(e) => setHasPairPricing(e.target.checked)} className="admin-squircle-xs w-3.5 h-3.5" style={{ accentColor: '#e5e5e5' }} />
-              <span className="text-[12px] font-medium" style={{ color: '#aaa' }}>Pair ticket pricing</span>
-            </label>
-            {hasPairPricing && (
-              <div className="mt-3 space-y-1.5">
-                <Label className="text-[12px] font-medium" style={{ color: '#888' }}>Pair Price (₹)</Label>
-                <Input name="event_pair_price" type="number" defaultValue={eventData.event_pair_price || ""} className="admin-squircle-sm h-8 text-[13px]" style={inputStyle} />
-              </div>
-            )}
-          </div>
-
-          <div className="space-y-1.5">
-            <Label className="text-[12px] font-medium" style={{ color: '#888' }} htmlFor="event_type">Event Type</Label>
-            <Select name="event_type" defaultValue={eventData.event_type || "Cultural"}>
-              <SelectTrigger className="h-8 text-[13px]">
-                <SelectValue placeholder="Select type" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="Cultural">Cultural</SelectItem>
-                <SelectItem value="Technical">Technical</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
-
-          <div className="flex gap-2 pt-2" style={{ borderTop: '1px solid #1e1e1e' }}>
-            <Button type="button" onClick={() => onOpenChange(false)} className="admin-squircle-sm flex-1 h-8 text-[13px] font-medium cursor-pointer" style={{ background: 'transparent', border: '1px solid #262626', color: '#888' }}>
-              Cancel
-            </Button>
-            <Button type="submit" className="admin-squircle-sm flex-1 h-8 text-[13px] font-medium cursor-pointer" style={{ background: '#e5e5e5', color: '#0a0a0a' }}>
-              Save Changes
-            </Button>
-          </div>
-        </form>
-      </DialogContent>
-    </Dialog>
+      </SheetContent>
+    </Sheet>
   );
 }
