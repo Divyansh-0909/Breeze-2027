@@ -53,9 +53,9 @@ export default function DownloadPage() {
   };
 
   return (
-    <div className="px-8 py-6 max-w-[1200px]">
+    <div className="px-3 py-4 sm:px-8 sm:py-6 max-w-[1200px]">
       {/* Header */}
-      <div className="mb-6">
+      <div className="mb-4 sm:mb-6">
         <h1 className="text-[18px] font-semibold tracking-[-0.02em]" style={{ color: '#e5e5e5' }}>Downloads</h1>
         <p className="text-[13px] mt-0.5" style={{ color: '#666' }}>Export data as CSV files for offline analysis</p>
       </div>

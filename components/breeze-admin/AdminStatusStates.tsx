@@ -84,7 +84,7 @@ export function FloatingStatusAlert({
 
 export function DatabaseConnectingAlert({ retryHref }: { retryHref: string }) {
   return (
-    <div className="mx-auto max-w-[600px] px-8 py-16">
+    <div className="mx-auto max-w-[600px] px-3 py-10 sm:px-8 sm:py-16">
       <Alert variant="destructive">
         <AlertCircle />
         <AlertTitle>Database Connecting</AlertTitle>
@@ -106,7 +106,7 @@ export function DatabaseConnectingAlert({ retryHref }: { retryHref: string }) {
 
 export function ClubAccessDeniedAlert() {
   return (
-    <div className="mx-auto max-w-[600px] px-8 py-16">
+    <div className="mx-auto max-w-[600px] px-3 py-10 sm:px-8 sm:py-16">
       <Alert variant="warning">
         <ShieldAlert />
         <AlertTitle>Access Denied</AlertTitle>

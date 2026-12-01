@@ -88,7 +88,7 @@ export function EditEventDialog({
               setError(result.error || "Failed to update event");
             }
           }}
-          className="p-5 space-y-4"
+          className="p-3.5 sm:p-5 space-y-4"
         >
           <input type="hidden" name="event_org" value={curr_club.club_name} />
 

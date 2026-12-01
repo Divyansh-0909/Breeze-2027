@@ -11,8 +11,8 @@ function Bone({ className }: { className: string }) {
 
 export default function PaymentsDashboardSkeleton() {
   return (
-    <div className="mx-auto w-full max-w-[1400px] px-4 py-6 sm:px-8">
-      <div className="space-y-5">
+    <div className="mx-auto w-full max-w-[1400px] px-3 py-4 sm:px-8 sm:py-6">
+      <div className="space-y-4 sm:space-y-5">
         {/* Header skeleton */}
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
@@ -24,7 +24,7 @@ export default function PaymentsDashboardSkeleton() {
 
         {/* Stats strip skeleton */}
         <div
-          className="admin-squircle-card flex flex-wrap items-center gap-x-6 gap-y-3 px-4 py-3"
+          className="admin-squircle-card flex flex-wrap items-center gap-x-4 gap-y-2.5 px-3 py-2.5 sm:gap-x-6 sm:gap-y-3 sm:px-4 sm:py-3"
           style={{ background: "#141414", border: "1px solid #1e1e1e" }}
         >
           <div>
@@ -49,11 +49,11 @@ export default function PaymentsDashboardSkeleton() {
         </div>
 
         {/* Bento Grid Skeleton */}
-        <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1.42fr)_minmax(0,1fr)] lg:items-stretch">
+        <div className="grid grid-cols-1 gap-3 sm:gap-5 lg:grid-cols-[minmax(0,1.42fr)_minmax(0,1fr)] lg:items-stretch">
           {/* Left Panel: Payment Queue */}
           <div className="min-w-0 lg:relative lg:min-h-[calc(100vh-14.5rem)]">
             <section
-              className="admin-squircle-panel flex flex-col p-5 lg:absolute lg:inset-0"
+              className="admin-squircle-panel flex flex-col p-3 sm:p-5 lg:absolute lg:inset-0"
               style={{ background: "#141414", border: "1px solid #1e1e1e" }}
             >
               {/* Queue header + tabs */}
@@ -160,10 +160,10 @@ export default function PaymentsDashboardSkeleton() {
           </div>
 
           {/* Right Column: 2 Stacked Panels */}
-          <div className="flex min-w-0 flex-col gap-5">
+          <div className="flex min-w-0 flex-col gap-3 sm:gap-5">
             {/* Top Right Panel: Receiving Accounts (collapsed active card) */}
             <section
-              className="admin-squircle-panel min-w-0 p-5"
+              className="admin-squircle-panel min-w-0 p-3 sm:p-5"
               style={{ background: "#141414", border: "1px solid #1e1e1e" }}
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -175,7 +175,7 @@ export default function PaymentsDashboardSkeleton() {
               </div>
 
               <div
-                className="admin-squircle-card mt-3.5 space-y-2.5 p-3.5"
+                className="admin-squircle-card mt-3.5 space-y-2.5 p-2.5 sm:p-3.5"
                 style={{
                   background: "#0f0f0f",
                   border: "1px solid #222",
@@ -209,7 +209,7 @@ export default function PaymentsDashboardSkeleton() {
 
             {/* Bottom Right Panel: Import Statement (full inline form) */}
             <section
-              className="admin-squircle-panel flex-1 min-w-0 p-5"
+              className="admin-squircle-panel flex-1 min-w-0 p-3 sm:p-5"
               style={{ background: "#141414", border: "1px solid #1e1e1e" }}
             >
               <Bone className="h-[18px] w-44" />

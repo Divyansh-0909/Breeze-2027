@@ -185,7 +185,7 @@ function PaymentProofSection({
 
   return (
     <div
-      className="admin-squircle-card space-y-2.5 border p-4"
+      className="admin-squircle-card space-y-2.5 border p-3 sm:p-4"
       style={{ background: "#0f0f0f", borderColor: "#222" }}
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -340,7 +340,7 @@ export function OrderDetailsSheet({
         {order && badge && (
           <>
             <SheetHeader
-              className="px-5 py-4 pr-12 text-left"
+              className="px-3.5 py-3 pr-12 text-left sm:px-5 sm:py-4"
               style={{ borderBottom: "1px solid #1e1e1e" }}
             >
               <div className="flex flex-wrap items-center gap-2 pr-8">
@@ -357,10 +357,10 @@ export function OrderDetailsSheet({
               </SheetDescription>
             </SheetHeader>
 
-            <div className="flex-1 space-y-4 overflow-y-auto overflow-x-hidden p-5">
+            <div className="flex-1 space-y-3 overflow-y-auto overflow-x-hidden p-3 sm:space-y-4 sm:p-5">
               {/* Customer & payment summary */}
               <div
-                className="admin-squircle-card space-y-2.5 border p-4 text-[12px]"
+                className="admin-squircle-card space-y-2.5 border p-3 text-[12px] sm:p-4"
                 style={{ background: "#0f0f0f", borderColor: "#222" }}
               >
                 <h3 className="text-[11px] font-medium uppercase tracking-wider text-[#666]">
@@ -441,7 +441,7 @@ export function OrderDetailsSheet({
               {/* Order items & accommodation (shown when cart metadata is supplied) */}
               {showItemsCard && (
                 <div
-                  className="admin-squircle-card space-y-3 border p-4 text-[12px]"
+                  className="admin-squircle-card space-y-3 border p-3 text-[12px] sm:p-4"
                   style={{ background: "#0f0f0f", borderColor: "#222" }}
                 >
                   <h3 className="text-[11px] font-medium uppercase tracking-wider text-[#666]">
@@ -557,7 +557,7 @@ export function OrderDetailsSheet({
                 (order.rejected && order.rejection_reason) ||
                 (order.jevLabels && order.jevLabels.length > 0)) && (
                 <div
-                  className="admin-squircle-card space-y-2 border p-4"
+                  className="admin-squircle-card space-y-2 border p-3 sm:p-4"
                   style={{ background: "#0f0f0f", borderColor: "#222" }}
                 >
                   <h3 className="text-[11px] font-medium uppercase tracking-wider text-[#666]">
@@ -621,7 +621,7 @@ export function OrderDetailsSheet({
               {/* Email delivery */}
               {order.paymentEmails !== undefined && (
                 <div
-                  className="admin-squircle-card space-y-2.5 border p-4"
+                  className="admin-squircle-card space-y-2.5 border p-3 sm:p-4"
                   style={{ background: "#0f0f0f", borderColor: "#222" }}
                 >
                   <h3 className="text-[11px] font-medium uppercase tracking-wider text-[#666]">
@@ -682,7 +682,7 @@ export function OrderDetailsSheet({
               {/* Activity log */}
               {order.paymentAudits !== undefined && (
                 <div
-                  className="admin-squircle-card space-y-2.5 border p-4"
+                  className="admin-squircle-card space-y-2.5 border p-3 sm:p-4"
                   style={{ background: "#0f0f0f", borderColor: "#222" }}
                 >
                   <h3 className="text-[11px] font-medium uppercase tracking-wider text-[#666]">
@@ -714,7 +714,7 @@ export function OrderDetailsSheet({
             </div>
 
             <SheetFooter
-              className="flex-row flex-wrap items-center justify-between gap-2 px-5 py-3.5"
+              className="flex-row flex-wrap items-center justify-between gap-2 px-3.5 py-3 sm:px-5 sm:py-3.5"
               style={{
                 background: "rgba(15, 15, 15, 0.7)",
                 borderTop: "1px solid #1e1e1e",
@@ -812,7 +812,7 @@ export function OrderDetailsSheet({
                     via email.
                   </DialogDescription>
                 </DialogHeader>
-                <div className="space-y-4 p-5">
+                <div className="space-y-4 p-3.5 sm:p-5">
                   <div className="space-y-1.5">
                     <Label
                       className="text-[12px] font-medium"

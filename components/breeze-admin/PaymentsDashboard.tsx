@@ -147,7 +147,7 @@ const secondaryButtonClass =
   "admin-squircle-sm inline-flex items-center justify-center gap-1.5 border border-[#262626] bg-[#1a1a1a] px-3 py-1.5 text-[12px] font-medium text-[#d4d4d4] transition-colors hover:border-[#333] hover:bg-[#222] disabled:cursor-not-allowed disabled:opacity-40";
 const ALL_ACCOUNTS_OPTION = "__all__";
 const panelClass =
-  "admin-squircle-panel min-w-0 border border-[#1e1e1e] bg-[#141414] p-5";
+  "admin-squircle-panel min-w-0 border border-[#1e1e1e] bg-[#141414] p-3 sm:p-5";
 
 const sampleAccount: Account = {
   id: "preview-account",
@@ -748,7 +748,7 @@ export default function PaymentsDashboard({
     return (
       <div
         key={account.id}
-        className="admin-squircle-card border p-3.5 transition-colors"
+        className="admin-squircle-card border p-2.5 transition-colors sm:p-3.5"
         style={{
           background: "#0f0f0f",
           borderColor: account.active ? "rgba(52,211,153,0.35)" : "#222",
@@ -1025,7 +1025,7 @@ export default function PaymentsDashboard({
 
             <details
               open={!draft.headers.length}
-              className="admin-squircle-card border border-[#1e1e1e] bg-[#0f0f0f] px-3.5 py-2.5"
+              className="admin-squircle-card border border-[#1e1e1e] bg-[#0f0f0f] px-3 py-2 sm:px-3.5 sm:py-2.5"
             >
               <summary className="cursor-pointer text-[12px] font-medium text-[#e5e5e5]">
                 Raw statement text &amp; manual CSV fix
@@ -1074,7 +1074,7 @@ export default function PaymentsDashboard({
             )}
 
             {normalized && (
-              <div className="admin-squircle-card space-y-3.5 border border-[#1e1e1e] bg-[#0f0f0f] p-3.5">
+              <div className="admin-squircle-card space-y-3 border border-[#1e1e1e] bg-[#0f0f0f] p-2.5 sm:space-y-3.5 sm:p-3.5">
                 <p className="text-[12px] text-[#ccc]">
                   <strong className="text-[#e5e5e5]">
                     {normalized.transactionCount}
@@ -1338,9 +1338,9 @@ export default function PaymentsDashboard({
   }
 
   return (
-    <div className="mx-auto w-full max-w-[1400px] px-4 py-6 text-[#e5e5e5] sm:px-8">
+    <div className="mx-auto w-full max-w-[1400px] px-3 py-4 text-[#e5e5e5] sm:px-8 sm:py-6">
       {renderStatusAlerts()}
-      <fieldset disabled={!loaded} className="min-w-0 space-y-5">
+      <fieldset disabled={!loaded} className="min-w-0 space-y-4 sm:space-y-5">
         {/* Header — styled to match Transactions & Approved Records */}
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
@@ -1366,7 +1366,7 @@ export default function PaymentsDashboard({
 
         {/* Stats strip */}
         <div
-          className="admin-squircle-card flex flex-wrap items-center gap-x-6 gap-y-3 px-4 py-3"
+          className="admin-squircle-card flex flex-wrap items-center gap-x-4 gap-y-2.5 px-3 py-2.5 sm:gap-x-6 sm:gap-y-3 sm:px-4 sm:py-3"
           style={{ background: "#141414", border: "1px solid #1e1e1e" }}
         >
           <div>
@@ -1441,7 +1441,7 @@ export default function PaymentsDashboard({
         )}
 
         {/* Bento Grid: Left = Full-height scrollable Payment queue, Right = Receiving accounts (collapsed) + Import statement (full inline) */}
-        <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1.42fr)_minmax(0,1fr)] lg:items-stretch">
+        <div className="grid grid-cols-1 gap-3 sm:gap-5 lg:grid-cols-[minmax(0,1.42fr)_minmax(0,1fr)] lg:items-stretch">
           {/* LEFT PANEL: Payment queue (Transactions-page list style, fills height & scrolls inside) */}
           <div className="min-w-0 lg:relative lg:min-h-[calc(100vh-14.5rem)]">
             <section
@@ -1617,7 +1617,7 @@ export default function PaymentsDashboard({
                   </div>
                 ) : (
                   <div className="min-h-0 flex-1 overflow-auto">
-                    <table className="w-full min-w-[540px] text-left text-[13px]">
+                    <table className="w-full min-w-[460px] text-left text-[13px] sm:min-w-[540px]">
                       <thead className="sticky top-0 z-10">
                         <tr
                           className="text-[11px] font-medium uppercase tracking-wider"
@@ -1627,13 +1627,13 @@ export default function PaymentsDashboard({
                             borderBottom: "1px solid #1e1e1e",
                           }}
                         >
-                          <th className="px-4 py-2.5 font-medium">Order</th>
-                          <th className="px-4 py-2.5 font-medium">Account</th>
-                          <th className="px-4 py-2.5 font-medium">Status</th>
-                          <th className="px-4 py-2.5 text-right font-medium">
+                          <th className="px-2.5 py-2 font-medium sm:px-4 sm:py-2.5">Order</th>
+                          <th className="px-2.5 py-2 font-medium sm:px-4 sm:py-2.5">Account</th>
+                          <th className="px-2.5 py-2 font-medium sm:px-4 sm:py-2.5">Status</th>
+                          <th className="px-2.5 py-2 text-right font-medium sm:px-4 sm:py-2.5">
                             Amount
                           </th>
-                          <th className="w-14 px-4 py-2.5 text-right font-medium">
+                          <th className="w-12 px-2.5 py-2 text-right font-medium sm:w-14 sm:px-4 sm:py-2.5">
                             Details
                           </th>
                         </tr>
@@ -1647,7 +1647,7 @@ export default function PaymentsDashboard({
                               className="transition-colors duration-75 hover:bg-[#141414]"
                               style={{ borderBottom: "1px solid #1a1a1a" }}
                             >
-                              <td className="px-4 py-3">
+                              <td className="px-2.5 py-2.5 sm:px-4 sm:py-3">
                                 <p
                                   className="text-[13px] font-medium"
                                   style={{ color: "#e5e5e5" }}
@@ -1662,26 +1662,26 @@ export default function PaymentsDashboard({
                                 </p>
                               </td>
                               <td
-                                className="px-4 py-3 text-[12px]"
+                                className="px-2.5 py-2.5 text-[12px] sm:px-4 sm:py-3"
                                 style={{ color: "#888" }}
                               >
                                 {order.paymentAccount?.label ||
                                   "Legacy account"}
                               </td>
-                              <td className="px-4 py-3">
+                              <td className="px-2.5 py-2.5 sm:px-4 sm:py-3">
                                 <Badge variant={statusBadge.variant}>
                                   {statusBadge.label}
                                 </Badge>
                               </td>
                               <td
-                                className="px-4 py-3 text-right text-[13px] font-medium"
+                                className="px-2.5 py-2.5 text-right text-[13px] font-medium sm:px-4 sm:py-3"
                                 style={{
                                   color: order.approved ? "#34d399" : "#e5e5e5",
                                 }}
                               >
                                 ₹{order.amount}
                               </td>
-                              <td className="px-4 py-3 text-right">
+                              <td className="px-2.5 py-2.5 text-right sm:px-4 sm:py-3">
                                 <button
                                   type="button"
                                   aria-label={`Open details for ${order.paymentReference || order.name}`}
@@ -1720,7 +1720,7 @@ export default function PaymentsDashboard({
           </div>
 
           {/* RIGHT COLUMN: Top = Collapsed Receiving accounts (active only), Bottom = Full Import a bank statement panel */}
-          <div className="flex min-w-0 flex-col gap-5">
+          <div className="flex min-w-0 flex-col gap-3 sm:gap-5">
             {/* TOP RIGHT: Receiving accounts (collapsed — active account only) */}
             <section className={panelClass}>
               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1763,7 +1763,7 @@ export default function PaymentsDashboard({
                   renderAccountCard(activeAccount, false)
                 ) : accounts.length > 0 ? (
                   <div
-                    className="admin-squircle-card flex flex-wrap items-center justify-between gap-3 border p-3.5"
+                    className="admin-squircle-card flex flex-wrap items-center justify-between gap-3 border p-2.5 sm:p-3.5"
                     style={{ background: "#0f0f0f", borderColor: "#222" }}
                   >
                     <div>
@@ -1784,7 +1784,7 @@ export default function PaymentsDashboard({
                   </div>
                 ) : (
                   <div
-                    className="admin-squircle-card flex flex-wrap items-center justify-between gap-3 border p-3.5"
+                    className="admin-squircle-card flex flex-wrap items-center justify-between gap-3 border p-2.5 sm:p-3.5"
                     style={{ background: "#0f0f0f", borderColor: "#222" }}
                   >
                     <div>
@@ -1846,10 +1846,10 @@ export default function PaymentsDashboard({
             </SheetDescription>
           </SheetHeader>
 
-          <div className="flex-1 space-y-3 overflow-y-auto overflow-x-hidden p-5">
+          <div className="flex-1 space-y-3 overflow-y-auto overflow-x-hidden p-3.5 sm:p-5">
             {accounts.length === 0 ? (
               <div
-                className="admin-squircle-card border p-5 text-center"
+                className="admin-squircle-card border p-3.5 text-center sm:p-5"
                 style={{ background: "#0f0f0f", borderColor: "#222" }}
               >
                 <p className="text-[13px] font-medium text-[#e5e5e5]">
@@ -1948,7 +1948,7 @@ export default function PaymentsDashboard({
           </DialogHeader>
 
           <form onSubmit={addAccount}>
-            <div className="space-y-4 p-5">
+            <div className="space-y-4 p-3.5 sm:p-5">
               {accountFormError && (
                 <Alert variant="destructive">
                   <AlertCircle />

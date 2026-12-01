@@ -10,7 +10,7 @@ export default function AdminPageLoader({
   subtitle?: string;
 }) {
   return (
-    <div className="px-8 py-6 max-w-[1400px] w-full animate-in fade-in-50 duration-200">
+    <div className="px-3 py-4 sm:px-8 sm:py-6 max-w-[1400px] w-full animate-in fade-in-50 duration-200">
       {/* Top Header Skeleton */}
       <div className="flex items-center justify-between mb-6 pb-4" style={{ borderBottom: "1px solid #1a1a1a" }}>
         <div className="space-y-1.5">

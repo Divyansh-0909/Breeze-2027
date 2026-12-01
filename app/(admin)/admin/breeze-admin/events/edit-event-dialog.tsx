@@ -101,7 +101,7 @@ export function EditEventDialog({
                 setIsSubmitting(false);
               }
             }}
-            className="p-5 space-y-4"
+            className="p-3.5 sm:p-5 space-y-4"
           >
             <div className="space-y-1.5">
               <Label className="text-[12px] font-medium" style={{ color: '#888' }} htmlFor="event_name">Event Name <span style={{ color: '#f87171' }}>*</span></Label>

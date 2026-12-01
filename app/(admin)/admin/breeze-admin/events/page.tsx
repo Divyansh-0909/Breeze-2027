@@ -34,9 +34,9 @@ export default async function Page() {
     ]);
 
   return (
-    <div className="px-8 py-6 max-w-[1200px]">
+    <div className="px-3 py-4 sm:px-8 sm:py-6 max-w-[1200px]">
       {/* Header */}
-      <div className="flex items-center justify-between mb-6">
+      <div className="flex flex-wrap items-center justify-between gap-3 mb-4 sm:mb-6">
         <div>
           <h1 className="text-[18px] font-semibold tracking-[-0.02em]" style={{ color: '#e5e5e5' }}>
             Events
@@ -49,7 +49,7 @@ export default async function Page() {
       </div>
 
       {/* Stats */}
-      <div className="admin-squircle-card flex items-center gap-6 mb-6 px-4 py-3" style={{ background: '#141414', border: '1px solid #1e1e1e' }}>
+      <div className="admin-squircle-card flex flex-wrap items-center gap-4 sm:gap-6 mb-4 sm:mb-6 px-3 py-2.5 sm:px-4 sm:py-3" style={{ background: '#141414', border: '1px solid #1e1e1e' }}>
         <div>
           <p className="text-[11px] font-medium uppercase tracking-wider" style={{ color: '#555' }}>All</p>
           <p className="text-[20px] font-semibold" style={{ color: '#e5e5e5' }}>{allEvents.length}</p>
