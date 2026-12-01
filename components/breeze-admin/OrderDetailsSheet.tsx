@@ -552,7 +552,7 @@ export function OrderDetailsSheet({
                 </div>
               )}
 
-              {/* Rejection reason / Review reason / AI labels */}
+              {/* Rejection reason / Review reason / Automated hints */}
               {(order.paymentReviewReason ||
                 (order.rejected && order.rejection_reason) ||
                 (order.jevLabels && order.jevLabels.length > 0)) && (
@@ -561,7 +561,7 @@ export function OrderDetailsSheet({
                   style={{ background: "#0f0f0f", borderColor: "#222" }}
                 >
                   <h3 className="text-[11px] font-medium uppercase tracking-wider text-[#666]">
-                    Review notes &amp; AI suggestions
+                    Review notes
                   </h3>
                   {order.rejected && order.rejection_reason && (
                     <Alert variant="destructive">
@@ -590,31 +590,26 @@ export function OrderDetailsSheet({
                       <AlertDescription>{order.paymentReviewReason}</AlertDescription>
                     </Alert>
                   )}
-                  {order.jevLabels?.map((jev, index) => {
-                    const labeler = jev.model?.startsWith("cloudflare:")
-                      ? "Clef"
-                      : "Jev";
-                    return (
-                      <div
-                        key={index}
-                        className="admin-squircle-sm flex flex-wrap items-center justify-between gap-2 border border-sky-500/20 bg-sky-500/5 px-3 py-2 text-[12px]"
-                        title={`${labeler} suggestion only${jev.model ? ` (${jev.model})` : ""}. It never approves or rejects an order.`}
-                      >
-                        <div className="flex items-center gap-2 text-sky-200">
-                          <Badge variant="info">{labeler}</Badge>
-                          <span className="font-semibold">{jev.label}</span>
-                          <span className="text-sky-300/80">
-                            ({(jev.confidence * 100).toFixed(0)}%)
-                          </span>
-                        </div>
-                        {jev.bankReference && (
-                          <span className="font-mono text-[11px] text-sky-300">
-                            {jev.bankReference}
-                          </span>
-                        )}
+                  {order.jevLabels?.map((jev, index) => (
+                    <div
+                      key={index}
+                      className="admin-squircle-sm flex flex-wrap items-center justify-between gap-2 border border-sky-500/20 bg-sky-500/5 px-3 py-2 text-[12px]"
+                      title="Advisory review note only. Payments always require exact verification."
+                    >
+                      <div className="flex items-center gap-2 text-sky-200">
+                        <Badge variant="info">Review note</Badge>
+                        <span className="font-semibold">{jev.label}</span>
+                        <span className="text-sky-300/80">
+                          ({(jev.confidence * 100).toFixed(0)}%)
+                        </span>
                       </div>
-                    );
-                  })}
+                      {jev.bankReference && (
+                        <span className="font-mono text-[11px] text-sky-300">
+                          {jev.bankReference}
+                        </span>
+                      )}
+                    </div>
+                  ))}
                 </div>
               )}
 

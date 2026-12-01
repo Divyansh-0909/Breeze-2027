@@ -9,7 +9,7 @@ const MAX_EMAIL_ATTEMPTS = 5;
 const escape = (value: string) => value.replace(/[&<>"']/g, char => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]);
 
 export async function deliverPaymentEmail(token: string, kind: string) {
-  if (!process.env.EMAIL_HOST || process.env.EMAIL_HOST === "smtp.example.com" || !process.env.EMAIL_USERNAME) return { emailSent: false, emailError: "Email is not configured; confirmation is queued." };
+  if (!process.env.EMAIL_HOST || process.env.EMAIL_HOST === "smtp.example.com" || !process.env.EMAIL_USERNAME) return { emailSent: false, emailError: "Outgoing email delivery is currently paused; confirmation is queued." };
   const staleBefore = new Date(Date.now() - SENDING_TIMEOUT_MS);
   // Claim atomically: recover stuck SENDING rows only past SENDING_TIMEOUT_MS while updating updatedAt so concurrent workers cannot double-claim.
   const claim = await prisma.paymentEmail.updateMany({

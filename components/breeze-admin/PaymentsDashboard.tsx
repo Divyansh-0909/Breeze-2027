@@ -120,6 +120,68 @@ type NoticeState = {
 };
 type FilterTab = "ALL" | "PENDING" | "REVIEW" | "APPROVED";
 
+function pluralCount(count: number, singular: string, pluralWord = `${singular}s`) {
+  return `${count} ${count === 1 ? singular : pluralWord}`;
+}
+
+function formatRecheckResultNotice(params: {
+  approved: number;
+  review: number;
+  waiting: number;
+  emailsSent: number;
+  emailsRemaining: boolean;
+  reviewNotesAdded: number;
+}): NoticeState {
+  const { approved, review, waiting, emailsSent, emailsRemaining, reviewNotesAdded } = params;
+
+  const variant: NoticeState["variant"] =
+    approved > 0 ? "success" : review > 0 ? "warning" : "info";
+
+  const title =
+    approved > 0
+      ? `${pluralCount(approved, "payment")} approved`
+      : review > 0
+        ? `${pluralCount(review, "payment")} need review`
+        : waiting > 0
+          ? "No new matches yet"
+          : "All payments up to date";
+
+  const summaryParts: string[] = [];
+  if (approved > 0) {
+    if (review > 0) summaryParts.push(`${pluralCount(review, "order")} flagged for manual review`);
+    if (waiting > 0) summaryParts.push(`${pluralCount(waiting, "order")} still waiting for statements`);
+    if (summaryParts.length === 0) summaryParts.push("All matched orders were verified");
+  } else if (review > 0) {
+    summaryParts.push("Review flagged orders in the queue");
+    if (waiting > 0) summaryParts.push(`${pluralCount(waiting, "order")} still waiting for statements`);
+  } else if (waiting > 0) {
+    summaryParts.push(
+      `${pluralCount(waiting, "order")} still waiting for a matching bank statement entry`
+    );
+  } else {
+    summaryParts.push("No pending orders require verification");
+  }
+
+  const followUps: string[] = [];
+  if (emailsSent > 0) {
+    followUps.push(`${pluralCount(emailsSent, "confirmation email")} sent.`);
+  } else if (emailsRemaining) {
+    followUps.push("Confirmation emails are queued for delivery.");
+  }
+
+  if (reviewNotesAdded > 0) {
+    followUps.push(
+      `Added review notes for ${pluralCount(reviewNotesAdded, "entry", "entries")}.`
+    );
+  }
+
+  return {
+    variant,
+    title,
+    message: [`${summaryParts.join(" · ")}.`, ...followUps].join(" "),
+  };
+}
+
 const emptyColumns: ColumnMap = {
   date: -1,
   description: -1,
@@ -211,7 +273,6 @@ export default function PaymentsDashboard({
   const [accountConfirmed, setAccountConfirmed] = useState(false);
   const [extractionConfirmed, setExtractionConfirmed] = useState(false);
   const [jevConfigured, setJevConfigured] = useState(false);
-  const [jevModel, setJevModel] = useState<string | null>(null);
   const [jevNotice, setJevNotice] = useState("");
   const [filter, setFilter] = useState<FilterTab>("ALL");
   const [accountsSheetOpen, setAccountsSheetOpen] = useState(false);
@@ -236,21 +297,20 @@ export default function PaymentsDashboard({
       if (!response.ok) {
         if (response.status === 413) {
           throw new Error(
-            "File exceeds the upload request limit (4.5 MB). Split the statement into smaller files or export CSV."
+            "File exceeds the 4.5 MB upload limit. Split the statement into smaller files or export CSV."
           );
         }
         throw new Error(
-          rawText.trim().slice(0, 180) ||
-            `Request failed (${response.status}).`
+          "Unable to complete the request right now. Please try again."
         );
       }
-      throw new Error("The server returned an invalid JSON response.");
+      throw new Error("Unexpected response from payment service.");
     }
     if (!response.ok) {
       throw new Error(
         typeof parsed?.error === "string" && parsed.error
           ? parsed.error
-          : `Request failed (${response.status}).`
+          : "Unable to complete the request right now. Please try again."
       );
     }
     return parsed as ReturnType<Response["json"]> extends Promise<infer T> ? T : never;
@@ -266,8 +326,7 @@ export default function PaymentsDashboard({
     setAccounts(loadedAccounts);
     setOrders(paymentData.orders);
     setStatements(paymentData.statements);
-    setJevConfigured(paymentData.jevConfigured);
-    setJevModel(paymentData.jevModel ?? null);
+    setJevConfigured(Boolean(paymentData.jevConfigured));
     setAccountId((current) => {
       if (current && loadedAccounts.some((a) => a.id === current)) return current;
       return loadedAccounts.find((a) => a.active)?.id || "";
@@ -543,52 +602,78 @@ export default function PaymentsDashboard({
         variant: "info",
         title: "Preview check complete",
         message:
-          "Preview only: a matching ₹800 incoming payment with an order code would be eligible once statement note matching is verified. No real order was changed.",
+          "Preview: matching ₹800 statement credits with verified order references would approve automatically.",
       });
       return;
     }
+
+    setNotice({
+      variant: "info",
+      title: "Rechecking payments…",
+      message:
+        ids.length > 1
+          ? `Checking account 1 of ${ids.length} against imported statements.`
+          : "Matching pending orders against imported statements.",
+    });
+
     let approved = 0,
       review = 0,
       waiting = 0,
-      jevLabelled = 0,
-      jevError = "";
-    for (const targetAccountId of ids) {
-      let afterToken: string | undefined;
-      do {
-        const result = await post("/api/breeze-admin/payments", {
-          action: "reconcile",
-          accountId: targetAccountId,
-          afterToken,
-        });
-        approved += result.approved;
-        review += result.review;
-        waiting += result.waiting;
-        setNotice({
-          variant: "info",
-          title: "Checking matches",
-          message: `${approved} approved · ${review} need manual review · ${waiting} still waiting for statement`,
-        });
-        afterToken = result.hasMore ? result.nextCursor : undefined;
-        if (result.jev) {
-          if (result.jev.error) jevError = result.jev.error;
-          else if (result.jev.labelled) jevLabelled += result.jev.labelled;
-        }
-      } while (afterToken);
+      jevLabelled = 0;
+
+    try {
+      for (let accountIndex = 0; accountIndex < ids.length; accountIndex++) {
+        const targetAccountId = ids[accountIndex];
+        let afterToken: string | undefined;
+        let batchIndex = 0;
+
+        do {
+          if (accountIndex > 0 || batchIndex > 0) {
+            setNotice({
+              variant: "info",
+              title: "Rechecking payments…",
+              message:
+                ids.length > 1
+                  ? `Checking account ${accountIndex + 1} of ${ids.length} against imported statements.`
+                  : "Checking remaining pending orders…",
+            });
+          }
+
+          const result = await post("/api/breeze-admin/payments", {
+            action: "reconcile",
+            accountId: targetAccountId,
+            afterToken,
+          });
+          approved += result.approved;
+          review += result.review;
+          waiting += result.waiting;
+          afterToken = result.hasMore ? result.nextCursor : undefined;
+          batchIndex++;
+          if (result.jev?.labelled) {
+            jevLabelled += result.jev.labelled;
+          }
+        } while (afterToken);
+      }
+
+      const email = await post("/api/breeze-admin/payments", {
+        action: "emails",
+      });
+
+      setNotice(
+        formatRecheckResultNotice({
+          approved,
+          review,
+          waiting,
+          emailsSent: email.configured ? Number(email.sent || 0) : 0,
+          emailsRemaining: Boolean(email.remaining),
+          reviewNotesAdded: jevLabelled,
+        })
+      );
+      await reload();
+    } catch (err) {
+      setNotice(null);
+      throw err;
     }
-    const jevNote = jevError
-      ? ` ${activeAssistant} suggestions paused: ${jevError}`
-      : jevLabelled > 0
-        ? ` ${activeAssistant} added suggestions for ${jevLabelled} review entr${jevLabelled === 1 ? "y" : "ies"}.`
-        : "";
-    const email = await post("/api/breeze-admin/payments", {
-      action: "emails",
-    });
-    setNotice({
-      variant: approved > 0 ? "success" : "info",
-      title: "Matching complete",
-      message: `${approved} approved · ${review} need review · ${waiting} waiting. ${email.configured ? `${email.sent} confirmation email(s) sent; others remain pending.` : "Email sending is not set up; confirmations remain pending."}${jevNote}`,
-    });
-    await reload();
   }
 
   async function importStatement() {
@@ -646,7 +731,6 @@ export default function PaymentsDashboard({
     return <PaymentsDashboardSkeleton />;
   }
 
-  const activeAssistant = jevModel?.startsWith("cloudflare:") ? "Clef" : "Jev";
   const selected = accounts.find(
     (account) => account.id === (draft?.accountId || accountId)
   );
@@ -1265,7 +1349,7 @@ export default function PaymentsDashboard({
                   void runAction(async () => {
                     if (previewOnly) {
                       setJevNotice(
-                        "Preview: AI review adds a suggestion note only — it never auto-approves orders."
+                        "Preview: automated row checks add advisory notes only — they never auto-approve orders."
                       );
                       return;
                     }
@@ -1280,25 +1364,25 @@ export default function PaymentsDashboard({
                     );
                     setJevNotice(
                       result.enabled
-                        ? `Row 1: ${result.classification} (${(result.confidence * 100).toFixed(1)}% confidence · ${result.providerModel}). Suggestion only.`
-                        : result.message
+                        ? `Row 1: ${result.classification} (${Math.round(result.confidence * 100)}% confidence). Advisory note only.`
+                        : result.message || "Automated review notes are currently unavailable."
                     );
                   })
                 }
               >
-                Ask {activeAssistant} to inspect row 1
+                Run automated check on row 1
               </button>
               {jevNotice ? (
                 <Alert variant="info">
                   <Info />
-                  <AlertTitle>{activeAssistant} suggestion</AlertTitle>
+                  <AlertTitle>Automated review note</AlertTitle>
                   <AlertDescription>{jevNotice}</AlertDescription>
                 </Alert>
               ) : (
                 <p className="text-[11px] text-[#666]">
                   {jevConfigured
-                    ? `${activeAssistant} AI is ready (${jevModel}). Suggestions never auto-approve orders.`
-                    : "Add CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN to enable optional AI row suggestions."}
+                    ? "Automated review notes are enabled. Notes are advisory and never auto-approve payments."
+                    : "Automated review notes are currently unavailable. Exact statement matching works normally."}
                 </p>
               )}
             </div>
@@ -1587,13 +1671,23 @@ export default function PaymentsDashboard({
                         action: "emails",
                       });
                       setNotice({
-                        variant: result.configured ? "success" : "warning",
+                        variant: result.configured
+                          ? result.failed > 0
+                            ? "warning"
+                            : "success"
+                          : "info",
                         title: result.configured
-                          ? "Emails sent"
-                          : "Email sending not configured",
+                          ? result.sent > 0
+                            ? "Emails sent"
+                            : result.failed > 0
+                              ? "Some emails failed"
+                              : "No pending emails"
+                          : "Email delivery paused",
                         message: result.configured
-                          ? `${result.sent} sent · ${result.failed} failed.`
-                          : "Configure SMTP credentials to deliver pending confirmation emails.",
+                          ? result.sent === 0 && result.failed === 0
+                            ? "All queued confirmation emails have already been delivered."
+                            : `${result.sent} sent · ${result.failed} failed.`
+                          : "Outgoing email delivery is currently paused. Confirmations remain safely queued.",
                       });
                       await reload();
                     })
