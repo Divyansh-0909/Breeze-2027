@@ -200,7 +200,7 @@ export default function TransactionTable({
 
       {/* Tab switcher: Pending -> Approved -> Rejected */}
       <div
-        className="admin-squircle-sm mb-4 flex w-fit items-center gap-1 p-0.5"
+        className="admin-squircle-sm mb-4 grid w-full grid-cols-3 gap-1 p-1 sm:flex sm:w-fit sm:items-center sm:p-0.5"
         style={{ background: "#141414", border: "1px solid #1e1e1e" }}
       >
         {tabs.map((tab) => {
@@ -213,7 +213,7 @@ export default function TransactionTable({
                 setActiveTab(tab.id);
                 setSelectedToken(null);
               }}
-              className="admin-squircle-sm flex cursor-pointer items-center gap-2 px-4 py-1.5 text-[13px] font-medium transition-all duration-100"
+              className="admin-squircle-sm flex w-full cursor-pointer items-center justify-center gap-1.5 px-2.5 py-1.5 text-[12px] font-medium transition-all duration-100 sm:w-auto sm:gap-2 sm:px-4 sm:text-[13px]"
               style={{
                 background: isActive ? "#1e1e1e" : "transparent",
                 color: isActive ? "#e5e5e5" : "#666",

@@ -1457,7 +1457,7 @@ export default function PaymentsDashboard({
 
                 {/* Transactions-style tab switcher */}
                 <div
-                  className="admin-squircle-sm flex flex-wrap items-center gap-1 p-0.5"
+                  className="admin-squircle-sm grid w-full grid-cols-2 gap-1 p-1 sm:flex sm:w-auto sm:items-center sm:p-0.5"
                   style={{ background: "#0f0f0f", border: "1px solid #1e1e1e" }}
                 >
                   {tabs.map((tab) => {
@@ -1467,7 +1467,7 @@ export default function PaymentsDashboard({
                         key={tab.key}
                         type="button"
                         onClick={() => setFilter(tab.key)}
-                        className="admin-squircle-sm flex cursor-pointer items-center gap-1.5 px-3 py-1 text-[12px] font-medium transition-all duration-100"
+                        className="admin-squircle-sm flex w-full cursor-pointer items-center justify-center gap-1.5 px-3 py-1.5 text-[12px] font-medium transition-all duration-100 sm:w-auto sm:py-1"
                         style={{
                           background: active ? "#1e1e1e" : "transparent",
                           color: active ? "#e5e5e5" : "#666",
