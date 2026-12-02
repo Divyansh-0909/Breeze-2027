@@ -12,6 +12,9 @@ import {
   X,
 } from "lucide-react";
 import { createClient } from "@/utils/supabase/client";
+import type { ReceiptEvidence } from "@/lib/payments/receipt";
+import type { StatementEvidence } from "@/lib/payments/paytm-statement";
+import type { Comparison } from "@/lib/payments/receipt-comparison";
 import {
   Alert,
   AlertAction,
@@ -126,6 +129,122 @@ export function orderStatusBadge(order: {
     variant: "secondary",
     label: readable.charAt(0).toUpperCase() + readable.slice(1),
   };
+}
+
+type ReceiptCheckResult = {
+  receipt: ReceiptEvidence | null;
+  receiptIssue: string | null;
+  expectedRecipientUpi: Comparison;
+  referenceFound: boolean;
+  more: boolean;
+  candidates: {
+    id: string; bankReference: string | null; date: string; amountPaise: string; direction: string;
+    account: string; sameAccount: boolean; review: boolean;
+    statementEvidence: StatementEvidence | null; fields: Record<string, Comparison>;
+  }[];
+};
+
+function displayPaise(value: string) {
+  const paise = BigInt(value);
+  return "₹" + String(paise / BigInt(100)) + "." + String(paise % BigInt(100)).padStart(2, "0");
+}
+
+function ReceiptStatementCheck({ token }: { token: string }) {
+  const [busy, setBusy] = useState(false);
+  const [result, setResult] = useState<ReceiptCheckResult | null>(null);
+  const [error, setError] = useState("");
+
+  async function check() {
+    setBusy(true);
+    setResult(null);
+    setError("");
+    try {
+      const response = await fetch("/api/breeze-admin/payments/receipt-check", {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ token }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "The receipt check failed.");
+      setResult(data);
+    } catch (error) {
+      setError(error instanceof Error ? error.message : "The receipt check failed.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const receipt = result?.receipt;
+  const readings = receipt ? [
+    ["Payment app", receipt.app],
+    ["Status on receipt", receipt.status],
+    ["Date and time", [receipt.date, receipt.time].filter(Boolean).join(" · ")],
+    ["Amount", receipt.amountPaise && displayPaise(receipt.amountPaise)],
+    ["UPI reference", receipt.bankReference],
+    ["Breeze order code", receipt.orderReference],
+    ["Payer", receipt.payerName],
+    ["Payer UPI ID", receipt.payerUpiId],
+    ["Payer bank", [receipt.payerBank, receipt.payerAccountSuffix].filter(Boolean).join(" ")],
+    ["Recipient", receipt.recipientName],
+    ["Recipient UPI ID", receipt.recipientUpiId],
+    ["App transaction ID", receipt.appTransactionId],
+  ].filter(([, value]) => value) : [];
+
+  return (
+    <div className="space-y-2 text-xs text-[#bbb]">
+      <button type="button" className={secondaryButtonClass} disabled={busy} onClick={check}>
+        {busy ? "Checking receipt…" : "Check receipt against statement"}
+      </button>
+      <div aria-live="polite">
+        {error && <p className="text-red-300">{error}</p>}
+        {result && (
+          <div className="space-y-3">
+            {readings.length ? (
+              <dl className="grid grid-cols-2 gap-x-3 gap-y-2 rounded border border-[#262626] p-3">
+                {readings.map(([label, value]) => (
+                  <div key={label} className="min-w-0">
+                    <dt className="text-[#888]">{label}</dt>
+                    <dd className="break-words text-[#ddd]">{value}</dd>
+                  </div>
+                ))}
+                {result.expectedRecipientUpi !== "Unavailable" && (
+                  <div><dt className="text-[#888]">Recipient UPI on order</dt><dd>{result.expectedRecipientUpi}</dd></div>
+                )}
+              </dl>
+            ) : <p>The receipt details could not be read clearly.</p>}
+            {result.receiptIssue && <p className="text-amber-300">{result.receiptIssue}</p>}
+            <p>{result.referenceFound ? "Verify these entries against the original receipt and statement." : "Check any suggested entries against the original statement before approving."}</p>
+            {result.candidates.length ? (
+              <ul className="divide-y divide-[#262626] rounded border border-[#262626]">
+                {result.candidates.map(row => (
+                  <li className="space-y-2 px-3 py-2" key={row.id}>
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                      <span>{row.date} {row.statementEvidence?.time}</span>
+                      <span className="break-all font-mono">{row.bankReference || "Reference missing"}</span>
+                      <span>{displayPaise(row.amountPaise)} · {row.direction === "CREDIT" ? "Credit" : "Debit"}</span>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                      <span>{row.account}</span>
+                      {row.statementEvidence && <span>Statement page {row.statementEvidence.page}</span>}
+                      {!row.sameAccount ? <span className="text-amber-300">Different receiving account</span>
+                        : row.review && <span className="text-amber-300">Review required</span>}
+                    </div>
+                    <dl className="grid grid-cols-2 gap-x-3 gap-y-1">
+                      {Object.entries(row.fields).map(([name, value]) => (
+                        <div key={name} className="flex flex-wrap gap-x-1">
+                          <dt className="text-[#888]">{name}</dt>
+                          <dd className={value === "Different" ? "text-amber-300" : undefined}>{value}</dd>
+                        </div>
+                      ))}
+                    </dl>
+                  </li>
+                ))}
+              </ul>
+            ) : <p>No candidate entries in reviewed statements.</p>}
+            {result.more && <p>More entries are available in the original statements.</p>}
+          </div>
+        )}
+      </div>
+    </div>
+  );
 }
 
 function PaymentProofSection({
@@ -437,6 +556,9 @@ export function OrderDetailsSheet({
 
               {/* Inline Payment Proof */}
               <PaymentProofSection proof={order.proof} previewOnly={previewOnly} />
+              {!previewOnly && order.proof && order.paymentAccountId && !order.approved && !order.rejected && (
+                <ReceiptStatementCheck key={order.proof} token={order.token} />
+              )}
 
               {/* Order items & accommodation (shown when cart metadata is supplied) */}
               {showItemsCard && (

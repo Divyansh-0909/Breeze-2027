@@ -9,6 +9,7 @@ import { checkOrigin, PaymentError, paymentError, tokenPattern } from "./http";
 import { detectReceiptImageType, newPaymentReference, normalizeBankReference, upiPaymentUrl } from "./core";
 import { approvePayment, reconcileAccount } from "./service";
 import { deliverPaymentEmail } from "./email";
+import { readReceiptEvidence, ReceiptImageError } from "./ocr";
 
 const cartSchema = z.object({ cart: z.record(z.string().uuid(), z.record(z.string().min(1).max(20), z.number().int().min(1).max(20))) });
 const MERCH_VARIANTS = new Set(["XS", "S", "M", "L", "XL", "XXL", "XXXL", "2XL", "3XL", "NA", "FREE"]);
@@ -137,6 +138,7 @@ export async function submitPayment(req: NextRequest) {
     }
 
     let proofPath: string | undefined;
+    let receiptEvidence: Awaited<ReturnType<typeof readReceiptEvidence>> | null = null;
     if (proofUpload) {
       // Verify DB state before uploading to Storage so failed/conflicting submissions never leave orphaned files.
       await prisma.$transaction(async tx => {
@@ -148,10 +150,15 @@ export async function submitPayment(req: NextRequest) {
           throw new PaymentError("A different bank reference is already submitted. Contact the team to correct it.", 409);
         }
       });
+      const proofBytes = Buffer.from(proofUpload.bytes);
+      try { receiptEvidence = await readReceiptEvidence(proofBytes); }
+      catch (error) {
+        if (error instanceof ReceiptImageError) throw new PaymentError("Upload a readable JPEG, PNG, or WebP receipt.", 422);
+      }
       const supabase = createAdminClient();
       const { data, error } = await supabase.storage
         .from("transaction-proofs")
-        .upload(`${token}/${crypto.randomUUID()}`, Buffer.from(proofUpload.bytes), { contentType: proofUpload.contentType });
+        .upload(`${token}/${crypto.randomUUID()}`, proofBytes, { contentType: proofUpload.contentType });
       if (error) throw new PaymentError("Receipt upload failed. You can submit the bank reference instead, or try again.", 503);
       proofPath = data.path;
     }
@@ -169,7 +176,8 @@ export async function submitPayment(req: NextRequest) {
         }
         await tx.submittedTransaction.update({ where: { token }, data: {
           paymentStatus: "AWAITING_STATEMENT", paymentReportedAt: latest.paymentReportedAt || new Date(),
-          ...(claimedBankReference ? { claimedBankReference } : {}), ...(proofPath ? { proof: proofPath } : {}),
+          ...(claimedBankReference ? { claimedBankReference } : {}),
+          ...(proofPath ? { proof: proofPath, receiptEvidence: receiptEvidence ?? Prisma.DbNull } : {}),
         } });
         await tx.paymentAudit.create({ data: { token, action: "PAYMENT_REPORTED", actor: "CUSTOMER", details: { claimedBankReference, hasProof: Boolean(proofPath || latest.proof) } } });
       });

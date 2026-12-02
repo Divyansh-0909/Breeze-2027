@@ -1,6 +1,6 @@
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
-import { exactPaymentMatch, isReversalDescription, MatchCredit } from "./core";
+import { exactPaymentMatch, indexStatementCredits, isReversalDescription, MatchCredit, paymentDateWindow } from "./core";
 import { PaymentError } from "./http";
 import { deliverPaymentEmail } from "./email";
 
@@ -10,6 +10,8 @@ export async function approveInTransaction(tx: Prisma.TransactionClient, token: 
   if (!order) throw new PaymentError("Order not found.", 404);
   if (order.approved) return { changed: false };
   if (creditId) {
+    // Statement imports lock the same account before checking for conflicts.
+    await tx.$queryRaw`SELECT id FROM "PaymentAccount" WHERE id = ${order.paymentAccountId} FOR UPDATE`;
     await tx.$queryRaw`SELECT id FROM "BankCredit" WHERE id = ${creditId} FOR UPDATE`;
     const account = await tx.paymentAccount.findUniqueOrThrow({ where: { id: order.paymentAccountId } });
     const candidate = await tx.bankCredit.findUniqueOrThrow({ where: { id: creditId } });
@@ -62,13 +64,13 @@ export async function approvePayment(token: string, actor: string, creditId?: st
 export async function reconcileAccount(accountId: string, actor: string, afterToken?: string, onlyToken?: string) {
   const account = await prisma.paymentAccount.findUniqueOrThrow({ where: { id: accountId } });
   const rows = await prisma.bankCredit.findMany({ where: { accountId }, include: { statement: { select: { reviewed: true } }, matchedOrder: { select: { token: true } } } });
-  const credits = rows.map(toMatchCredit);
+  const matchOrder = indexStatementCredits(accountId, rows.map(toMatchCredit));
   const candidates = await prisma.submittedTransaction.findMany({ where: { paymentAccountId: accountId, approved: false, rejected: false, ...(onlyToken ? { token: onlyToken } : afterToken ? { token: { gt: afterToken } } : {}) }, orderBy: { token: "asc" }, take: 101 });
   const orders = candidates.slice(0, 100);
   let approved = 0, review = 0, waiting = 0;
   for (const order of orders) {
     try {
-      const match = exactPaymentMatch(order, credits, account.noteMatchingVerified);
+      const match = matchOrder(order, account.noteMatchingVerified);
       if (match.credit) {
         try {
           const result = await approvePayment(order.token, actor, match.credit.id, false);
@@ -80,6 +82,20 @@ export async function reconcileAccount(accountId: string, actor: string, afterTo
         } catch (error) {
           if (!(error instanceof PaymentError)) throw error;
           match.reason = error.message;
+        }
+      }
+      if (match.reason.startsWith("Waiting for")) {
+        const receipt = order.receiptEvidence;
+        const ocrReference = receipt && typeof receipt === "object" && "bankReference" in receipt && typeof receipt.bankReference === "string"
+          ? receipt.bankReference : null;
+        const ref = order.claimedBankReference ?? ocrReference;
+        if (ref) {
+          const otherAccount = await prisma.bankCredit.findFirst({
+            where: { accountId: { not: accountId }, bankReference: ref, direction: "CREDIT", conflict: false,
+              amountPaise: order.amount * BigInt(100), bookedAt: paymentDateWindow(order.created_at), statement: { reviewed: true } },
+            select: { id: true },
+          });
+          if (otherAccount) match.reason = "The bank reference was found on a different receiving account. Team review is required.";
         }
       }
       const noEntry = match.reason.startsWith("Waiting for");
