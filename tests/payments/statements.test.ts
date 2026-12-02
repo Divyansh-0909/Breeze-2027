@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { PDFDocument, StandardFonts } from "pdf-lib";
+import { scopePaytmGrid } from "../../lib/payments/paytm-statement";
 import { csvGrid, suggestColumns, mapStatementRows, pdfGrid, MinimalDOMMatrix, ensurePdfRuntimeGlobals } from "../../lib/payments/statements";
 
 const csv = 'Date,Description,Credit,Debit,Bank Reference\n05/01/2026,"UPI, BREEZE BZ27ABCDEFGHJK","1,800.00",,612345678901\n05/01/2026,UPI reversal,,1800.00,612345678901';
@@ -89,4 +90,46 @@ test("MinimalDOMMatrix and ensurePdfRuntimeGlobals restore DOMMatrix and pdfjsWo
     if (prevMatrix !== undefined) g.DOMMatrix = prevMatrix;
     if (prevWorker !== undefined) g.pdfjsWorker = prevWorker;
   }
+});
+
+test("Paytm PDF preserves wrapped notes, payer details and account evidence without OCR", async () => {
+  const doc = await PDFDocument.create();
+  const page = doc.addPage([595, 842]);
+  const font = await doc.embedFont(StandardFonts.Helvetica);
+  const at = (text: string, x: number, y: number) => page.drawText(text, { x, y, size: 9, font });
+  at("Paytm Statement", 60, 788);
+  at("1 Nov'26 - 30 Nov'26", 60, 762);
+  at("Date &", 23, 723); at("Transaction Details", 90, 716);
+  at("Notes & Tags", 288, 716); at("Your Account", 396, 716); at("Amount", 492, 716);
+  for (const [i, direction] of ["+", "-"].entries()) {
+    const top = 660 - i * 125;
+    at("30 Nov", 23, top); at(i ? "4:05 PM" : "3:39 PM", 23, top - 13);
+    at(i ? "Paid to Example Merchant" : "Received from Example Payer", 91, top - 2);
+    at("UPI ID: example@bank", 91, top - 19);
+    at("UPI Ref No: " + String(820472193610 + i), 91, top - 34);
+    at(i ? "Tag:" : "Note: BREEZE+BZ2", 288, top - 1);
+    if (!i) at("7ABCDEFGHJK", 288, top - 16);
+    at(i ? "Other Bank -" : "HDFC Bank -", 414, top - 2); at(i ? "00" : "71", 414, top - 18);
+    at(direction + " Rs.5", 492, top);
+  }
+  const grid = await pdfGrid(await doc.save());
+  assert.equal(grid.format, "PAYTM_PDF");
+  assert.equal(grid.rows.length, 2);
+  const account = { id: "a", bankName: "HDFC", accountLast4: "1271" };
+  assert.throws(() => scopePaytmGrid(grid, "wrong", [account]));
+  assert.throws(() => scopePaytmGrid(grid, "a", [account, { ...account, id: "b", accountLast4: "9971" }]));
+  const scoped = scopePaytmGrid(grid, "a", [account]);
+  const result = mapStatementRows(scoped, suggestColumns(scoped.headers), "DMY");
+  assert.equal(result.errors.length, 0);
+  assert.equal(result.rows.length, 1);
+  const [row] = result.rows;
+  assert.equal(row.bookedAt.slice(0, 10), "2026-11-30");
+  assert.equal(row.direction, "CREDIT");
+  assert.equal(row.amountPaise, "500");
+  assert.deepEqual(row.orderReferences, ["BZ27ABCDEFGHJK"]);
+  assert.equal(row.statementEvidence?.time, "15:39");
+  assert.equal(row.statementEvidence?.counterpartyName, "Example Payer");
+  assert.equal(row.statementEvidence?.counterpartyUpiId, "example@bank");
+  assert.equal(row.statementEvidence?.accountSuffix, "71");
+  assert.equal(row.statementEvidence?.page, 1);
 });

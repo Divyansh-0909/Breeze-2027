@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import QRCode from "qrcode";
 import Link from "next/link";
 import Image from "next/image";
@@ -41,6 +41,8 @@ export function CheckoutForm(props: CheckoutProps) {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [bankReference, setBankReference] = useState("");
+  const [suggestedBankReference, setSuggestedBankReference] = useState<string | null>(null);
+  const receiptRequest = useRef<AbortController | null>(null);
   const [proof, setProof] = useState<File | null>(null);
   const [readingProof, setReadingProof] = useState(false);
   const [canShareQr, setCanShareQr] = useState(false);
@@ -98,21 +100,32 @@ export function CheckoutForm(props: CheckoutProps) {
     finally { setBusy(false); }
   }
 
+  useEffect(() => () => receiptRequest.current?.abort(), []);
+
   async function readReceipt(file: File | null) {
-    setProof(file); setError("");
+    receiptRequest.current?.abort();
+    setSuggestedBankReference(null);
+    setReadingProof(false);
+    setProof(file); setError(""); setNotice("");
     if (!file || props.preview) return;
     if (file.size > 5 * 1024 * 1024 || !["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
       setProof(null); setError("Choose a JPEG, PNG, or WebP receipt no larger than 5 MB."); return;
     }
+    const controller = new AbortController();
+    receiptRequest.current = controller;
     setReadingProof(true);
     try {
       const form = new FormData(); form.set("token", props.token); form.set("file", file);
-      const response = await fetch("/api/payments/proof-preview", { method: "POST", body: form });
+      const response = await fetch("/api/payments/proof-preview", { method: "POST", body: form, signal: controller.signal });
       const data = await response.json();
-      if (response.ok && data.reference) { setBankReference(data.reference); setNotice("A bank reference was read from your receipt. Check the digits before submitting."); }
+      if (controller.signal.aborted) return;
+      if (response.ok && data.reference) setSuggestedBankReference(data.reference);
       else setNotice("We could not read a single bank reference. You can enter it yourself or submit the receipt for team review.");
-    } catch { setNotice("Receipt reading is temporarily unavailable. You can still submit the image."); }
-    finally { setReadingProof(false); }
+    } catch {
+      if (!controller.signal.aborted) setNotice("Receipt reading is temporarily unavailable. You can still submit the image.");
+    } finally {
+      if (!controller.signal.aborted) setReadingProof(false);
+    }
   }
 
   async function reportPayment(event: React.FormEvent) {
@@ -270,6 +283,15 @@ export function CheckoutForm(props: CheckoutProps) {
                     <label className="block text-sm">UPI reference / UTR / RRN<input className={inputClass + " mt-2"} value={bankReference} onChange={event => setBankReference(event.target.value)} placeholder="Complete bank reference, not the Breeze order code" maxLength={50} /></label>
                     <label className="mt-4 block text-sm">Payment receipt (JPEG, PNG, WebP · up to 5 MB)<input className="mt-2 block w-full text-sm" type="file" accept="image/jpeg,image/png,image/webp" onChange={event => void readReceipt(event.target.files?.[0] || null)} /></label>
                     {readingProof && <p role="status" className="mt-2 text-sm">Reading the receipt…</p>}
+                    {suggestedBankReference && (
+                      <div className="mt-2 flex flex-wrap items-center gap-2 text-sm">
+                        <p>Check these digits against your receipt. <strong>{suggestedBankReference}</strong></p>
+                        <button type="button" className="rounded-lg border border-white/20 px-2.5 py-1.5 text-[#ffbc00]" onClick={() => {
+                          setBankReference(suggestedBankReference);
+                          setSuggestedBankReference(null);
+                        }}>Use this reference</button>
+                      </div>
+                    )}
                     <details className="mt-4 text-sm"><summary className="cursor-pointer text-[#ffbc00]">Where do I find my bank reference?</summary>
                       <ul className="mt-3 space-y-2 text-white/70">
                         <li>Google Pay: Manage your money → See transaction history → open this payment.</li>

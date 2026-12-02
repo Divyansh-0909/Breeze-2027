@@ -2,6 +2,7 @@
 // so the team can sort the queue faster. Labels are advisory only: exact matching
 // in core.ts never reads them, and nothing here approves, rejects or changes an order.
 import { prisma } from "@/lib/prisma";
+import { isReversalDescription } from "./core";
 import { jevConfigMessage, jevConfigured, jevReview } from "./jev";
 
 export const REVIEW_STATUSES = ["NEEDS_REVIEW", "APPROVED_REVIEW_REQUIRED"];
@@ -17,9 +18,10 @@ export function creditRelatesTo(order: ReviewOrder & { paymentAccountId: string 
 }
 
 /** The text Jev sees: the bank's own fields for one entry. The description is customer-influenced and stays untrusted. */
-export function reviewCreditText(credit: { bookedAt: Date; direction: string; amountPaise: bigint; bankReference: string | null; description: string }) {
+export function reviewCreditText(credit: { bookedAt: Date; direction: string; amountPaise: bigint; bankReference: string | null; description: string; statementEvidence?: unknown }) {
   const rupees = `${credit.amountPaise / BigInt(100)}.${String(credit.amountPaise % BigInt(100)).padStart(2, "0")}`;
-  return [credit.bookedAt.toISOString().slice(0, 10), credit.direction, `INR ${rupees}`, credit.bankReference || "no bank reference", credit.description].join(" | ");
+  return [credit.bookedAt.toISOString().slice(0, 10), credit.direction, `INR ${rupees}`, credit.statementEvidence ? "bank reference withheld" : credit.bankReference || "no bank reference",
+    credit.statementEvidence ? (isReversalDescription(credit.description) ? "UPI entry with a reversal indicator" : "UPI entry") : credit.description].join(" | ");
 }
 
 /**

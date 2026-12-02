@@ -72,6 +72,7 @@ model SubmittedTransaction {
   address             String                 @default("")
   amount              BigInt                 @default(0)
   proof               String?                @default("")
+  receiptEvidence     Json?
   cart                Json
   approved            Boolean?               @default(false)
   rejected            Boolean                @default(false)
@@ -151,6 +152,7 @@ model BankCredit {
   description     String
   orderReferences String[]
   conflict        Boolean @default(false)
+  statementEvidence Json?
   matchedOrder    SubmittedTransaction?
   // Advisory review suggestion only (Clef/Jev). Never used by exact matching or approval.
   jevLabel        String?

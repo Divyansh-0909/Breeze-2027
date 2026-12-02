@@ -28,6 +28,7 @@ export async function GET(req: NextRequest) {
       {
         orders: orders.map(order => ({
           ...order,
+          receiptEvidence: undefined,
           amount: order.amount.toString(),
           accommodation_price: order.accommodation_price.toString(),
           jevLabels: (jevLabels.get(order.token) || []).map(({ label, confidence, bankReference }) => ({

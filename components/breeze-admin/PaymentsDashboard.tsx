@@ -106,6 +106,7 @@ type Preview = {
     direction: string;
     bankReference: string;
     orderReferences: string[];
+    statementEvidence?: { page: number; time: string | null; bankName: string; accountSuffix: string };
   }[];
   offset: number;
   transactionCount: number;
@@ -1009,9 +1010,9 @@ export default function PaymentsDashboard({
               <>
                 <p className="text-[12px] text-[#888]">
                   {draft.rowCount} row{draft.rowCount === 1 ? "" : "s"} found.
-                  Match the bank&apos;s columns below before importing.
+                  {draft.format === "PAYTM_PDF" ? " Verify the extracted Paytm rows before importing." : " Match the bank’s columns below before importing."}
                 </p>
-                <div className="grid gap-2.5 sm:grid-cols-2">
+                {draft.format !== "PAYTM_PDF" && <div className="grid gap-2.5 sm:grid-cols-2">
                   {(Object.keys(columns) as (keyof ColumnMap)[]).map((key) => {
                     const label =
                       key === "reference" ? "UTR / Bank reference" : key;
@@ -1072,7 +1073,7 @@ export default function PaymentsDashboard({
                       </SelectContent>
                     </Select>
                   </div>
-                </div>
+                </div>}
 
                 <div className="admin-squircle-card overflow-x-auto border border-[#1e1e1e]">
                   <table className="w-full text-left text-[12px]">
@@ -1112,11 +1113,12 @@ export default function PaymentsDashboard({
               className="admin-squircle-card border border-[#1e1e1e] bg-[#0f0f0f] px-3 py-2 sm:px-3.5 sm:py-2.5"
             >
               <summary className="cursor-pointer text-[12px] font-medium text-[#e5e5e5]">
-                Raw statement text &amp; manual CSV fix
+                {draft.format === "PAYTM_PDF" ? "Raw statement text" : "Raw statement text & manual CSV fix"}
               </summary>
               <pre className="admin-squircle-sm mt-3 max-h-48 overflow-auto whitespace-pre-wrap border border-[#1e1e1e] bg-[#0a0a0a] p-3 text-[11px] text-[#aaa]">
                 {draft.sourceText}
               </pre>
+              {draft.format !== "PAYTM_PDF" && <>
               <p className="my-2.5 text-[11px] text-[#888]">
                 If columns didn&apos;t read cleanly, paste fixed CSV rows using
                 this header:{" "}
@@ -1144,6 +1146,7 @@ export default function PaymentsDashboard({
               >
                 Apply fixed CSV
               </button>
+              </>}
             </details>
 
             {draft.headers.length > 0 && (
@@ -1221,7 +1224,8 @@ export default function PaymentsDashboard({
                             {row.sourceRow}
                           </td>
                           <td className="border-b border-[#1a1a1a] px-2.5 py-2 text-[#ccc]">
-                            {row.bookedAt.slice(0, 10)}
+                            {row.bookedAt.slice(0, 10)}{row.statementEvidence?.time && " " + row.statementEvidence.time}
+                            {row.statementEvidence && <div className="text-[11px] text-[#888]">Page {row.statementEvidence.page} · {row.statementEvidence.bankName} ending {row.statementEvidence.accountSuffix}</div>}
                           </td>
                           <td className="border-b border-[#1a1a1a] px-2.5 py-2">
                             <span

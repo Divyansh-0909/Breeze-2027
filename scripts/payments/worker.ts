@@ -18,7 +18,7 @@ async function main() {
   process.on("SIGTERM", () => { stopping = true; });
   do {
     try {
-      const accounts = await prisma.paymentAccount.findMany({ where: { statements: { some: { reviewed: true } } }, select: { id: true } });
+      const accounts = await prisma.paymentAccount.findMany({ where: { OR: [{ statements: { some: { reviewed: true } } }, { transactions: { some: { approved: false, rejected: false } } }] }, select: { id: true } });
       let approved = 0, labelled = 0;
       for (const account of accounts) {
         let cursor: string | undefined;

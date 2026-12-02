@@ -24,6 +24,18 @@ export function bankReferenceFromText(text: string): string | null {
   return references.length === 1 ? references[0] : null;
 }
 
+export function receiptBankReference(text: string): string | null {
+  const labels = /\b(?:UPI\s+ref(?:erence)?\b\.?(?:\s+(?:no\.?|number|id))?|UPI\s+transaction\s+(?:no\.?|number|id)|(?:UTR|RRN)\b(?:\s+(?:no\.?|number))?)\s*[:#-]?\s*/gi;
+  const positions = [...text.matchAll(labels)];
+  if (!positions.length) return bankReferenceFromText(text);
+  const values = positions.map(label => {
+    const remainder = text.slice(label.index + label[0].length);
+    const digits = /^(\d(?:[ -]?\d){11})(?![\w*-]| +\d)/.exec(remainder)?.[1];
+    return digits?.replace(/[ -]/g, "") ?? null;
+  });
+  return values[0] && values.every(value => value === values[0]) ? values[0] : null;
+}
+
 export function moneyToPaise(value: string): bigint {
   const normalized = value.trim().replace(/^(?:INR|Rs\.?|₹)\s*/i, "").replace(/,/g, "");
   if (!/^\d+(?:\.\d{1,2})?$/.test(normalized)) throw new Error(`Invalid amount: ${value}`);
@@ -110,13 +122,47 @@ export function detectReceiptImageType(bytes: Uint8Array): "image/jpeg" | "image
 export type MatchOrder = {
   token: string; paymentAccountId: string | null; paymentReference: string | null;
   claimedBankReference: string | null; amount: bigint; created_at: Date;
-  approved: boolean | null; rejected: boolean;
+  approved: boolean | null; rejected: boolean; receiptEvidence?: unknown;
 };
 export type MatchCredit = {
   id: string; accountId: string; bankReference: string | null; amountPaise: bigint;
   direction: string; description: string; orderReferences: string[]; conflict: boolean;
   bookedAt: Date; reviewed: boolean; matchedToken: string | null;
 };
+
+export function indexStatementCredits(accountId: string, rows: MatchCredit[]) {
+  const byNote = new Map<string, MatchCredit[]>();
+  const byBankReference = new Map<string, MatchCredit[]>();
+  function add(index: Map<string, MatchCredit[]>, key: string, row: MatchCredit) {
+    const existing = index.get(key);
+    if (existing) existing.push(row);
+    else index.set(key, [row]);
+  }
+  for (const row of rows) {
+    if (row.accountId !== accountId) continue;
+    for (const note of row.orderReferences) add(byNote, note, row);
+    if (row.bankReference) add(byBankReference, row.bankReference, row);
+  }
+  return (order: MatchOrder, noteMatchingVerified: boolean) => {
+    const related = new Set(order.paymentReference ? byNote.get(order.paymentReference) : []);
+    if (order.claimedBankReference) {
+      for (const row of byBankReference.get(order.claimedBankReference) ?? []) related.add(row);
+    }
+    // Include other entries with the note-linked UTR even if they have no Breeze note.
+    // The verifier needs to see a debit or conflict from any imported statement.
+    for (const row of [...related]) {
+      if (!row.bankReference) continue;
+      for (const linked of byBankReference.get(row.bankReference) ?? []) related.add(linked);
+    }
+    return exactPaymentMatch(order, [...related], noteMatchingVerified);
+  };
+}
+
+export function paymentDateWindow(orderDate: Date, now = Date.now()) {
+  const indiaTime = new Date(orderDate.getTime() + 330 * 60000);
+  const orderDay = Date.UTC(indiaTime.getUTCFullYear(), indiaTime.getUTCMonth(), indiaTime.getUTCDate());
+  return { gte: new Date(orderDay), lte: new Date(Math.min(orderDay + 30 * 86400000, now + 86400000)) };
+}
 
 export function exactPaymentMatch(order: MatchOrder, rows: MatchCredit[], noteMatchingVerified: boolean) {
   if (order.approved || order.rejected || !order.paymentAccountId) return { credit: null, reason: "Order is not eligible for automatic approval." };
@@ -141,10 +187,20 @@ export function exactPaymentMatch(order: MatchOrder, rows: MatchCredit[], noteMa
   if (rows.some(row => row.accountId === credit.accountId && row.bankReference === credit.bankReference && (row.direction !== "CREDIT" || row.conflict))) {
     return { credit: null, reason: "A debit, reversal, or conflicting entry exists for this bank reference." };
   }
-  const indiaTime = new Date(order.created_at.getTime() + 330 * 60000);
-  const orderDay = Date.UTC(indiaTime.getUTCFullYear(), indiaTime.getUTCMonth(), indiaTime.getUTCDate());
-  const days = (credit.bookedAt.getTime() - orderDay) / 86400000;
-  if (days < 0 || days > 30 || credit.bookedAt.getTime() > Date.now() + 86400000) return { credit: null, reason: "The statement date falls outside the order's payment window." };
+  const window = paymentDateWindow(order.created_at);
+  if (credit.bookedAt < window.gte || credit.bookedAt > window.lte) return { credit: null, reason: "The statement date falls outside the order's payment window." };
   if (isReversalDescription(credit.description)) return { credit: null, reason: "The statement description indicates a reversal, refund, or failed payment." };
+  const receiptIssue = receiptConflict(order, credit.bankReference);
+  if (receiptIssue) return { credit: null, reason: receiptIssue };
   return { credit, reason: exactOrderNote ? "Exact order reference, receiving account, amount, and bank credit matched." : "Exact bank reference, receiving account, and amount matched." };
+}
+
+export function receiptConflict(order: Pick<MatchOrder, "receiptEvidence" | "paymentReference" | "amount">, bankReference?: string | null) {
+  const evidence = order.receiptEvidence;
+  if (!evidence || typeof evidence !== "object") return null;
+  if ("status" in evidence && (evidence.status === "FAILED" || evidence.status === "PENDING")) return "The receipt appears to show a failed or pending payment.";
+  if ("orderReference" in evidence && evidence.orderReference && order.paymentReference && evidence.orderReference !== order.paymentReference) return "The receipt shows a different Breeze order code.";
+  if ("amountPaise" in evidence && evidence.amountPaise && evidence.amountPaise !== (order.amount * BigInt(100)).toString()) return "The amount read from the receipt disagrees with the order total.";
+  if ("bankReference" in evidence && evidence.bankReference && bankReference && evidence.bankReference !== bankReference) return "The UTR read from the receipt disagrees with the statement.";
+  return null;
 }

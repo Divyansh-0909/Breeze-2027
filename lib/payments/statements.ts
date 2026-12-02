@@ -1,12 +1,13 @@
 import Papa from "papaparse";
+import { paytmPdfGrid, StatementEvidence } from "./paytm-statement";
 import { bankReferenceFromText, moneyToPaise, normalizeBankReference, orderReferences, sha256, statementDate } from "./core";
 
 export type ColumnMap = { date: number; description: number; credit: number; debit: number; amount: number; direction: number; reference: number };
-export type StatementGrid = { headers: string[]; rows: string[][]; warnings: string[]; sourceText: string; format: string };
+export type StatementGrid = { headers: string[]; rows: string[][]; warnings: string[]; sourceText: string; format: string; statementEvidence?: StatementEvidence[] };
 export type StatementRow = {
   bookedAt: string; amountPaise: string; direction: "CREDIT" | "DEBIT";
   bankReference: string | null; description: string; orderReferences: string[];
-  rowHash: string; identity: string; sourceRow: number;
+  rowHash: string; identity: string; sourceRow: number; statementEvidence?: StatementEvidence;
 };
 
 export function csvGrid(text: string): StatementGrid {
@@ -31,7 +32,7 @@ export function suggestColumns(headers: string[]): ColumnMap {
   };
 }
 
-export function mapStatementRows(grid: Pick<StatementGrid, "headers" | "rows">, columns: ColumnMap, dateOrder: "DMY" | "MDY") {
+export function mapStatementRows(grid: Pick<StatementGrid, "headers" | "rows" | "statementEvidence">, columns: ColumnMap, dateOrder: "DMY" | "MDY") {
   if (columns.date < 0 || columns.description < 0 || (columns.credit < 0 && (columns.amount < 0 || columns.direction < 0))) {
     throw new Error("Map a date, description, and either credit/debit columns or an amount plus credit/debit direction.");
   }
@@ -72,7 +73,8 @@ export function mapStatementRows(grid: Pick<StatementGrid, "headers" | "rows">, 
       const canonical = `${bookedAt}|${amount}|${direction}|${bankReference || ""}|${description}`;
       const rowHash = sha256(canonical);
       rows.push({ bookedAt, amountPaise: amount.toString(), direction, bankReference, description, orderReferences: orderReferences(description), rowHash,
-        identity: bankReference ? `${direction}:${bankReference}` : `ROW:${rowHash}`, sourceRow: index + 2 });
+        identity: bankReference ? `${direction}:${bankReference}` : `ROW:${rowHash}`, sourceRow: index + 2,
+        ...(grid.statementEvidence?.[index] ? { statementEvidence: grid.statementEvidence[index] } : {}), });
     } catch (error) { errors.push({ row: index + 2, message: error instanceof Error ? error.message : "Invalid row" }); }
   });
   return { rows, errors, ignored };
@@ -252,16 +254,20 @@ export async function pdfGrid(data: Uint8Array): Promise<StatementGrid> {
   if (workerUrl && typeof PDFParse.setWorker === "function") {
     PDFParse.setWorker(workerUrl);
   }
-  const parser = new PDFParse({ data });
+  const parser = new PDFParse({ data: data.slice() });
   try {
     const info = await parser.getInfo();
     if (info.total > 100) throw new Error("PDF statements are limited to 100 pages per upload. Split larger statements.");
     const text = await parser.getText({ cellSeparator: "\t", lineEnforce: true });
-    let sourceText = text.pages.map(page => page.text).join("\n");
+    const nativeText = text.pages.map(page => page.text).join("\n");
+    const paytm = await paytmPdfGrid(data.slice(), nativeText);
+    if (paytm) return paytm;
+    const pages = text.pages.map(page => ({ ...page }));
     const warnings: string[] = ["Review PDF extraction against the original statement before importing. Wrapped descriptions and OCR can change columns or digits."];
-    const dateLines = sourceText.match(/^\s*(?:\d{1,2}[/-]\d{1,2}[/-]\d{4}|\d{4}-\d{2}-\d{2})/gm);
-    if (!dateLines?.length) {
-      if (info.total > 10) throw new Error("This PDF needs OCR. Upload up to 10 scanned pages at a time, or export CSV from your bank.");
+    const hasDatedRows = pages.some(page => /^\s*(?:\d{1,2}[/-]\d{1,2}[/-]\d{4}|\d{4}-\d{2}-\d{2})/m.test(page.text));
+    const scanned = hasDatedRows ? pages.filter(page => !page.text.trim()) : pages;
+    if (scanned.length) {
+      if (scanned.length > 10) throw new Error("This PDF needs OCR. Upload up to 10 scanned pages at a time, or export CSV from your bank.");
       const { createWorker } = await import("tesseract.js");
       const { mkdir } = await import("node:fs/promises");
       const os = await import("node:os");
@@ -270,18 +276,19 @@ export async function pdfGrid(data: Uint8Array): Promise<StatementGrid> {
       await mkdir(cachePath, { recursive: true });
       const worker = await createWorker("eng", 1, { cachePath });
       try {
-        sourceText = "";
-        for (let pageNumber = 1; pageNumber <= info.total; pageNumber++) {
-          const screenshot = await parser.getScreenshot({ partial: [pageNumber], desiredWidth: 1800, imageDataUrl: false });
+        for (const page of scanned) {
+          const screenshot = await parser.getScreenshot({ partial: [page.num], desiredWidth: 1800, imageDataUrl: false });
           const result = await worker.recognize(Buffer.from(screenshot.pages[0].data));
-          sourceText += result.data.text + "\n";
+          page.text = result.data.text;
         }
         warnings.push("OCR was used. References and amounts MUST be checked against the original PDF.");
       } finally { await worker.terminate(); }
     }
+    const sourceText = pages.map(page => scanned.length ? "Page " + page.num + "\n" + page.text : page.text).join("\n");
     const lines = sourceText.split(/\r?\n/).map(line => line.trim()).filter(Boolean);
     const tableLines = lines.filter(line => line.includes("\t"));
-    if (tableLines.length > 1) {
+    // A partial text-layer table would silently omit transactions from scanned pages.
+    if (!scanned.length && tableLines.length > 1) {
       const grid = csvGrid(tableLines.map(line => line.split("\t").map(cell => `"${cell.replace(/"/g, '""')}"`).join(",")).join("\n"));
       return { ...grid, sourceText, format: "PDF", warnings: [...warnings, ...grid.warnings] };
     }

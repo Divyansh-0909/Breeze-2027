@@ -160,6 +160,11 @@ async function main() {
     const { GET } = await import("../../app/api/breeze-admin/payments/accounts/route");
     const unauthorized = await GET(new NextRequest("http://localhost:3000/api/breeze-admin/payments/accounts"));
     assert.ok([401, 403, 500].includes(unauthorized.status));
+    const { POST: checkReceipt } = await import("../../app/api/breeze-admin/payments/receipt-check/route");
+    const unauthorizedReceipt = await checkReceipt(new NextRequest("http://localhost:3000/api/breeze-admin/payments/receipt-check", {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ token }),
+    }));
+    assert.ok([401, 403, 500].includes(unauthorizedReceipt.status));
     await prisma.$executeRawUnsafe('CREATE ROLE payment_test_anon');
     await prisma.$executeRawUnsafe('GRANT SELECT ON "BankStatement", "BankCredit", "PaymentAccount" TO payment_test_anon');
     await prisma.$transaction(async tx => {
@@ -406,6 +411,85 @@ async function main() {
       /23505|Unique constraint|EventItem_event_name_normalized_key/
     );
     console.log("PASS: EventItem schema rejects exact, trimmed, and case-insensitive duplicate event names");
+
+
+    // Import structured Paytm evidence and flag a receipt whose credit landed on another account.
+    const wrongAccountToken = await checkout();
+    assert.equal((await prepare(wrongAccountToken, "different-bank@example.invalid")).status, 200);
+    const wrongAccountOrder = await prisma.submittedTransaction.findUniqueOrThrow({ where: { token: wrongAccountToken } });
+    const other = wrongAccountOrder.paymentAccountId === accountA.id ? accountB : accountA;
+    const crossBankRef = "820472193699";
+    const verifiedStatementRow = {
+      page: 1, time: "11:56", counterpartyName: "Test Student", counterpartyUpiId: "test-sender@bank",
+      bankName: other.bankName, accountSuffix: other.accountLast4.slice(-2), note: null,
+      referenceBox: { left: 90, bottom: 425, right: 210, top: 435 },
+    };
+    const paytmGrid = {
+      headers: ["Date", "Description", "Amount", "Direction", "Reference"],
+      rows: [[day, "Received from test payer", "800.00", "CREDIT", crossBankRef]],
+      warnings: [], statementEvidence: [verifiedStatementRow],
+    };
+    const paytmDraft = (accountId: string) => prisma.bankStatement.create({
+      data: { accountId, fileHash: sha256(randomUUID()), filename: "paytm-fixture.pdf", format: "PAYTM_PDF",
+        extractedRows: paytmGrid, sourceText: "Synthetic fixture", importedBy: "TEST" },
+    });
+    const paytmCommit = (statementId: string) => commitStatement({
+      statementId, columns: suggestColumns(paytmGrid.headers), dateOrder: "DMY",
+      accountConfirmed: true, extractionConfirmed: true,
+    }, "TEST");
+    const wrongDraft = await paytmDraft(wrongAccountOrder.paymentAccountId!);
+    await assert.rejects(paytmCommit(wrongDraft.id), /no transactions for the selected receiving account/i);
+    const safeDraft = await paytmDraft(other.id);
+    assert.equal((await paytmCommit(safeDraft.id)).imported, 1);
+    const indexedCredit = await prisma.bankCredit.findFirstOrThrow({ where: { accountId: other.id, bankReference: crossBankRef } });
+    assert.deepEqual(indexedCredit.statementEvidence, verifiedStatementRow);
+    const { createCanvas } = await import("@napi-rs/canvas");
+    const receiptCanvas = createCanvas(1200, 600);
+    const receiptContext = receiptCanvas.getContext("2d");
+    receiptContext.fillStyle = "#fff";
+    receiptContext.fillRect(0, 0, 1200, 600);
+    receiptContext.fillStyle = "#000";
+    receiptContext.font = "36px Arial";
+    ["Paytm", "Money Sent Successfully", "INR 800.00", "UPI Ref No: " + crossBankRef]
+      .forEach((line, i) => receiptContext.fillText(line, 36, 90 + i * 96));
+    const image = new Uint8Array(receiptCanvas.toBuffer("image/png"));
+    const receiptForm = new FormData();
+    receiptForm.set("token", wrongAccountToken);
+    receiptForm.set("stage", "paid");
+    receiptForm.set("proofImage", new File([image], "receipt-fixture.png", { type: "image/png" }));
+    const oldUrl = process.env.NEXT_PUBLIC_SUPABASE_URL, oldKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+    const originalFetch = global.fetch;
+    let uploaded = false;
+    try {
+      process.env.NEXT_PUBLIC_SUPABASE_URL = "http://127.0.0.1:1";
+      process.env.SUPABASE_SERVICE_ROLE_KEY = "isolated-test-key";
+      global.fetch = async (input, init) => {
+        const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+        assert.match(url, /^http:\/\/127\.0\.0\.1:1\/storage\/v1\/object\/transaction-proofs\//);
+        assert.equal(init?.method, "POST");
+        uploaded = true;
+        return Response.json({ Id: "fixture", Key: url.split("/object/")[1] });
+      };
+      const submitted = await submitPayment(new NextRequest("http://localhost:3000/api/pay", {
+        method: "POST", headers: { origin: "http://localhost:3000" }, body: receiptForm,
+      }));
+      assert.equal(submitted.status, 200, await submitted.clone().text());
+      assert.equal(uploaded, true);
+    } finally {
+      global.fetch = originalFetch;
+      if (oldUrl === undefined) delete process.env.NEXT_PUBLIC_SUPABASE_URL;
+      else process.env.NEXT_PUBLIC_SUPABASE_URL = oldUrl;
+      if (oldKey === undefined) delete process.env.SUPABASE_SERVICE_ROLE_KEY;
+      else process.env.SUPABASE_SERVICE_ROLE_KEY = oldKey;
+    }
+    const reviewedMismatch = await prisma.submittedTransaction.findUniqueOrThrow({ where: { token: wrongAccountToken } });
+    assert.equal(reviewedMismatch.approved, false);
+    assert.equal(reviewedMismatch.claimedBankReference, null);
+    assert.ok(reviewedMismatch.proof?.startsWith(wrongAccountToken + "/"));
+    assert.equal((reviewedMismatch.receiptEvidence as { bankReference?: string })?.bankReference, crossBankRef);
+    assert.equal(reviewedMismatch.paymentStatus, "NEEDS_REVIEW");
+    assert.match(reviewedMismatch.paymentReviewReason ?? "", /different receiving account/);
+    console.log("PASS: Paytm account validation, stored row evidence, and cross-account receipt review");
 
     console.log("All isolated PostgreSQL payment integration checks passed. No live database or API keys were used.");
   } finally { if (prisma) await prisma.$disconnect(); await database.stop(); }
