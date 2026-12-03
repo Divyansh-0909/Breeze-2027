@@ -1,4 +1,5 @@
 "use client";
+import { eventPoster } from "@/lib/events/poster-art";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -273,10 +274,10 @@ export function EditEventDialog({
             </Label>
             
             {/* Current image preview */}
-            {(imagePreview || eventData.image_url) && (
+            {eventData && (
               <div className="relative w-full h-40 rounded-lg overflow-hidden border border-[#202020]/10">
                 <Image
-                  src={imagePreview || eventData.image_url || ""}
+                  src={imagePreview || eventPoster(eventData)}
                   alt="Event poster preview"
                   fill
                   className="object-cover"

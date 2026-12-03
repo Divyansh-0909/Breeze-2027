@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { GTAOPass } from "three/examples/jsm/postprocessing/GTAOPass.js";
 
 /**
  * Camera finishing pass (docs/runtime/REALISM-RESCUE-PLAN.md). The scene renders linear (no tone mapping) into a
@@ -18,20 +19,27 @@ export class FinishingPass {
   private readonly material: THREE.ShaderMaterial;
   private readonly size = new THREE.Vector2();
   private time = 0;
+  private ao?: GTAOPass;
 
   constructor(gl: THREE.WebGLRenderer, phone: boolean) {
     gl.getDrawingBufferSize(this.size);
     this.target = new THREE.WebGLRenderTarget(this.size.x, this.size.y, {
-      type: THREE.HalfFloatType, samples: phone ? 2 : 4, depthBuffer: true, colorSpace: THREE.LinearSRGBColorSpace,
+      // 2x MSAA everywhere (desktop was 4x: ~0.5 ms at 1080p for a small edge gain).
+      type: THREE.HalfFloatType, samples: 2, depthBuffer: true, colorSpace: THREE.LinearSRGBColorSpace,
     });
+    if (!phone) this.target.depthTexture = new THREE.DepthTexture(this.size.x, this.size.y, THREE.UnsignedIntType);
+    this.target.texture.generateMipmaps = !phone;
+    this.target.texture.minFilter = phone ? THREE.LinearFilter : THREE.LinearMipmapLinearFilter;
     this.material = new THREE.ShaderMaterial({
       name: "Breeze finishing pass",
-      uniforms: { frame: { value: this.target.texture }, texel: { value: new THREE.Vector2(1 / this.size.x, 1 / this.size.y) }, time: { value: 0 } },
+      uniforms: { aoFrame: { value: null }, depthFrame: { value: this.target.depthTexture }, projectionInverse: { value: new THREE.Matrix4() }, worldFromView: { value: new THREE.Matrix4() }, frame: { value: this.target.texture }, texel: { value: new THREE.Vector2(1 / this.size.x, 1 / this.size.y) }, time: { value: 0 } },
       // Phones: lighter grain (a small screen shows it as static on the floor).
-      defines: { TAPS: phone ? 4 : 8, GRAIN: phone ? "0.022" : "0.036" },
+      defines: { METER: phone ? 0 : 1, TAPS: phone ? 4 : 6, GRAIN: phone ? "0.022" : "0.036" },
       vertexShader: `varying vec2 vUv;
 void main() { vUv = position.xy * 0.5 + 0.5; gl_Position = vec4(position.xy, 0.0, 1.0); }`,
       fragmentShader: `uniform sampler2D frame;
+uniform sampler2D aoFrame, depthFrame;
+uniform mat4 projectionInverse, worldFromView;
 uniform vec2 texel;
 uniform float time;
 varying vec2 vUv;
@@ -53,6 +61,29 @@ void main() {
       + 0.45 * max(texture2D(frame, vUv + d * 16.0).rgb - 0.72, 0.0);
   }
   colour += glow / float(TAPS) * vec3(0.12, 0.09, 0.07);
+  #if METER == 1
+  // Meter the HDR frame before AgX. Limit adaptation so walking past a lamp retains the night exposure.
+  vec3 weights = vec3(0.2126, 0.7152, 0.0722);
+  colour *= mix(0.82, 1.0, texture2D(aoFrame, vUv).r);
+  vec4 endpoint = projectionInverse * vec4(vUv * 2.0 - 1.0, texture2D(depthFrame, vUv).r * 2.0 - 1.0, 1.0);
+  vec3 ray = (worldFromView * vec4(endpoint.xyz / endpoint.w, 0.0)).xyz;
+  vec3 eye = worldFromView[3].xyz;
+  float distanceToSurface = length(ray);
+  vec3 direction = ray / max(distanceToSurface, 0.001);
+  // Integrate a bounded Gaussian scattering volume around the Events practical along the visible ray.
+  vec3 toLamp = vec3(-14.43, 9.80, -31.1) - eye;
+  float alongRay = dot(toLamp, direction);
+  float closest = clamp(alongRay, 0.0, distanceToSurface);
+  vec3 radial = eye + direction * closest - (eye + toLamp);
+  float segment = max(0.0, min(distanceToSurface, alongRay + 2.0) - max(0.0, alongRay - 2.0));
+  float scatter = exp(-dot(radial, radial) * 1.85) * segment * 0.006;
+  colour = colour * exp(-scatter) + vec3(0.38, 0.23, 0.11) * scatter;
+  float globalY = dot(textureLod(frame, vec2(0.5), 16.0).rgb, weights);
+  float localY = dot(textureLod(frame, vUv, 5.0).rgb, weights);
+  float sceneEV = clamp(log2(0.075 / max(globalY, 0.001)), -0.32, 0.32);
+  float localEV = clamp(log2((globalY + 0.015) / (localY + 0.015)), -0.8, 0.8);
+  colour *= exp2(sceneEV + localEV * 0.16);
+  #endif
   gl_FragColor = vec4(colour, 1.0);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
@@ -84,6 +115,23 @@ void main() {
     try {
       gl.setRenderTarget(this.target);
       gl.render(scene, camera);
+      if (this.target.depthTexture) {
+        // A third of the frame (was half): the AO only darkens creases by up to 18%, and at half size it cost ~1.8 ms of a
+        // GTX 1650's 1080p frame (perf pass, 3 Dec 2026).
+        const width = Math.max(1, Math.round(this.size.x / 3)), height = Math.max(1, Math.round(this.size.y / 3));
+        if (!this.ao) {
+          this.ao = new GTAOPass(scene, camera, width, height);
+          this.ao.setGBuffer(this.target.depthTexture);
+          this.ao.output = GTAOPass.OUTPUT.Off;
+          this.ao.updateGtaoMaterial({ radius: 0.32, thickness: 0.14, samples: 6 });
+          this.material.uniforms.aoFrame.value = this.ao.gtaoMap;
+        }
+        if (this.ao.width !== width || this.ao.height !== height) this.ao.setSize(width, height);
+        this.ao.camera = camera;
+        this.ao.render(gl, this.target, this.target, delta, false);
+        this.material.uniforms.worldFromView.value.copy(camera.matrixWorld);
+        this.material.uniforms.projectionInverse.value.copy(camera.projectionMatrixInverse);
+      }
       gl.setRenderTarget(null);
       gl.render(this.scene, this.camera);
     } finally { gl.info.autoReset = autoReset; }
@@ -93,6 +141,7 @@ void main() {
   compile(gl: THREE.WebGLRenderer) { gl.compile(this.scene, this.camera); }
 
   dispose() {
+    this.ao?.dispose(); this.ao?.gtaoMaterial.dispose(); this.ao?.blendMaterial.dispose();
     this.target.dispose(); this.material.dispose(); this.quad.geometry.dispose();
   }
 }

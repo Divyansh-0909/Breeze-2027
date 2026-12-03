@@ -1,5 +1,7 @@
 "use client";
-import { EventItem } from "@prisma/client";
+import type { EventItem } from "@prisma/client";
+import Link from "next/link";
+import { eventPoster, fallbackEventPoster } from "@/lib/events/poster-art";
 import {
   Table,
   TableBody,
@@ -57,8 +59,18 @@ export default function EventsTable({ events }: { events: EventItem[] }) {
           {events.length > 0 ? (
             events.map((event) => (
               <TableRow key={event.id} className="hover:bg-gray-50">
-                <TableCell className="font-medium max-w-[200px] truncate">
-                  {event.event_name}
+                <TableCell className="font-medium">
+                  <div className="flex min-w-36 items-center gap-3">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={eventPoster(event)} alt="" loading="lazy" width={36} height={48}
+                      className="h-12 w-9 shrink-0 rounded-sm object-cover"
+                      onError={error => {
+                        const image = error.currentTarget;
+                        const fallback = fallbackEventPoster(event);
+                        if (image.getAttribute("src") !== fallback) image.src = fallback;
+                      }} />
+                    <span>{event.event_name}</span>
+                  </div>
                 </TableCell>
                 <TableCell>{event.event_org}</TableCell>
                 <TableCell>
@@ -113,7 +125,12 @@ export default function EventsTable({ events }: { events: EventItem[] }) {
                   </div>
                 </TableCell>
                 <TableCell>
-                  <div className="flex gap-2">
+                  <div className="flex flex-wrap gap-2">
+                    <Button asChild variant="outline" size="sm">
+                      <Link href={"/?start=events&event=" + encodeURIComponent(event.id)} prefetch={false}>
+                        View in Gullyverse
+                      </Link>
+                    </Button>
                     <Button
                       variant="outline"
                       size="sm"

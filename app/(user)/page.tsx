@@ -28,9 +28,10 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
   const params = await searchParams;
   const start = params.start, team = typeof params.team === "string" ? params.team : undefined;
   const catalog = await liveCatalog();
+  const initialEvent = typeof params.event === "string" ? params.event : undefined;
   return <>
     <CypherGatePreview start={isCypherStart(start) ? start : "market"} team={team}
-      canSendContact live catalog={catalog} />
+      canSendContact live catalog={catalog} initialEvent={start === "events" ? initialEvent : undefined} />
     <NoScript />
   </>;
 }

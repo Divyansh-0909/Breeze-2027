@@ -199,6 +199,21 @@ export function GullyDiagnostics({ runtime }: { runtime: ImmersiveRuntime }) {
       breakdown: () => drawBreakdown(scene, camera),
       /** Review only: the live scene and camera, for inspection from automation. */
       scene, camera,
+      /** Review only: the first opaque, visible surface under a screen point (NDC), for placing wall art. */
+      pick(nx: number, ny: number) {
+        const ray = new THREE.Raycaster();
+        ray.setFromCamera(new THREE.Vector2(nx, ny), camera);
+        const shown = (o: THREE.Object3D | null): boolean => !o || (o.visible && shown(o.parent));
+        for (const hit of ray.intersectObject(scene, true)) {
+          const mesh = hit.object as THREE.Mesh;
+          const material = Array.isArray(mesh.material) ? mesh.material[0] : mesh.material;
+          if (!mesh.isMesh || (mesh as unknown as THREE.BatchedMesh).isBatchedMesh && /\|/.test(mesh.name) || !shown(mesh) ||
+              !material || material.transparent || (material as THREE.Material & { alphaTest?: number }).alphaTest) continue;
+          const normal = hit.face ? hit.face.normal.clone().transformDirection(mesh.matrixWorld) : new THREE.Vector3();
+          return { point: hit.point.toArray(), normal: normal.toArray(), distance: hit.distance, material: material.name, object: mesh.name };
+        }
+        return null;
+      },
       reset() { frames.length = 0; gpu.length = 0; discardedGpu = 0; },
       summary(sinceMs = 0) {
         const recent = frames.filter(f => f.at >= sinceMs);

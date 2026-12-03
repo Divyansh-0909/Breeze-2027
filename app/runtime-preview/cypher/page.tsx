@@ -7,14 +7,14 @@ import "@/components/gullyverse-runtime/journey.css";
 
 export const dynamic = "force-dynamic";
 
-export default async function CypherPreviewPage({ searchParams }: { searchParams: Promise<{ start?: string; team?: string }> }) {
+export default async function CypherPreviewPage({ searchParams }: { searchParams: Promise<{ start?: string; team?: string; event?: string }> }) {
   if (process.env.GULLYVERSE_RUNTIME_PREVIEW !== "1") notFound();
-  const { start, team } = await searchParams;
+  const { start, team, event } = await searchParams;
   const isolated = hasIsolatedPreviewBackend();
   const events = isolated ? await readCypherEvents() : null;
   return <CypherGatePreview
     start={start === "quarry" || isCypherStart(start) ? start : "market"}
-    team={team}
+    team={team} initialEvent={start === "events" ? event : undefined}
     canSendContact={isolated}
     catalog={events}
   />;

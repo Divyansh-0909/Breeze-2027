@@ -209,7 +209,10 @@ export async function loadRocketboxCrowd(renderer: THREE.WebGLRenderer, mobile: 
     const lane = position.z > -13.5;
     if (position.distanceToSquared(last) < 0.25 && lane === wasLane) return;
     last.copy(position); wasLane = lane;
-    const lodOf = data.placements.map(p => data.lods.find(l => Math.hypot(p.position[0] - position.x, p.position[2] - position.z) < l.until)!.name);
+    // Phones (the low-tier avatar budget) switch to the lighter detail levels at half the distance: on an Adreno 642L the
+    // forecourt's ~580k crowd-heavy triangles held it under 40 fps (perf pass, 3 Dec 2026).
+    const lodScale = maxAvatars <= 8 ? 0.5 : 1;
+    const lodOf = data.placements.map(p => data.lods.find(l => Math.hypot(p.position[0] - position.x, p.position[2] - position.z) < l.until * lodScale)!.name);
     for (const { mesh, ids, instances } of batches) {
       let any = false;
       for (const { placement, instance } of instances) {

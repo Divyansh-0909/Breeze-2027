@@ -15,7 +15,7 @@ async function main() {
       event_venue: "Test Main Auditorium",
       event_date: "2025-02-15",
       event_org: "BREEZE",
-      image_url: "https://via.placeholder.com/400x300?text=Test+Dance",
+      image_url: "/posters/india/breaking.webp",
     },
   });
 
@@ -28,7 +28,7 @@ async function main() {
       event_venue: "Test Open Air Theatre",
       event_date: "2025-02-16",
       event_org: "BREEZE",
-      image_url: "https://via.placeholder.com/400x300?text=Test+Music",
+      image_url: "/posters/india/cypher.webp",
     },
   });
 
@@ -41,7 +41,7 @@ async function main() {
       event_venue: "Test Auditorium Hall",
       event_date: "2025-02-17",
       event_org: "BREEZE",
-      image_url: "https://via.placeholder.com/400x300?text=Test+Drama",
+      image_url: "/posters/india/showcase.webp",
     },
   });
 
@@ -55,7 +55,7 @@ async function main() {
       event_venue: "Test Computer Lab",
       event_date: "2025-02-18",
       event_org: "BREEZE",
-      image_url: "https://via.placeholder.com/400x300?text=Test+Hackathon",
+      image_url: "/posters/india/graffiti.webp",
     },
   });
 
@@ -68,7 +68,7 @@ async function main() {
       event_venue: "Test Engineering Block",
       event_date: "2025-02-19",
       event_org: "BREEZE",
-      image_url: "https://via.placeholder.com/400x300?text=Test+Robotics",
+      image_url: "/posters/india/finals.webp",
     },
   });
 
@@ -81,7 +81,7 @@ async function main() {
       event_venue: "Test Innovation Lab",
       event_date: "2025-02-20",
       event_org: "BREEZE",
-      image_url: "https://via.placeholder.com/400x300?text=Test+AI",
+      image_url: "/posters/india/beat.webp",
     },
   });
 

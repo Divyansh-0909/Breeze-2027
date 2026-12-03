@@ -1,4 +1,5 @@
-import { Mesh, MeshStandardMaterial, type Object3D } from "three";
+import { Box3, Mesh, MeshStandardMaterial, Vector3, type Object3D } from "three";
+import type { LightPools, PoolSpec } from "./light-pools";
 
 // Rev15W authored these holds at 30 fps. The 8.4 s cycle starts
 // 81 frames ahead for L06. Road illumination is baked separately.
@@ -17,8 +18,8 @@ export function lampEmission(id: LampId, seconds: number, reduced: boolean) {
   return 6 * (flickerHolds.find(([start, end]) => frame >= start && frame < end)?.[2] ?? 1);
 }
 
-export function mountMarketLamps(roots: Object3D[]) {
-  const lenses = new Map<LampId, { mesh: Mesh; original: MeshStandardMaterial; material: MeshStandardMaterial }>();
+export function mountMarketLamps(roots: Object3D[], pools: LightPools) {
+  const lenses = new Map<LampId, { mesh: Mesh; original: MeshStandardMaterial; material: MeshStandardMaterial; pool?: PoolSpec }>();
   try {
     for (const root of roots) root.traverse(object => {
       const id = object.userData.streetLampId as LampId;
@@ -34,7 +35,17 @@ export function mountMarketLamps(roots: Object3D[]) {
       material.emissive.setRGB(1, 0.72, 0.43);
       material.emissiveIntensity = lampEmission(id, 0, true);
       object.material = material;
-      lenses.set(id, { mesh: object, original, material });
+      const record: { mesh: Mesh; original: MeshStandardMaterial; material: MeshStandardMaterial; pool?: PoolSpec } = { mesh: object, original, material };
+      lenses.set(id, record);
+      if (lampStates[id] !== "dead") {
+        const centre = new Box3().setFromObject(object, true).getCenter(new Vector3());
+        centre.y -= 0.17;
+        record.pool = pools.add(centre, 7.2, "#ffcb91", 0.55, {
+          label: `market lamp ${id}`,
+          active: eye => eye.z > -14.6 && Math.abs(eye.z - centre.z) < 12.3,
+          cone: { direction: new Vector3(-Math.sign(centre.x) * 0.30, -0.954, 0).normalize(), angle: 0.96, penumbra: 0.68 },
+        });
+      }
     });
     if (lenses.size !== 6) throw new Error("The lane export does not contain all six streetlights.");
   } catch (error) {
@@ -42,9 +53,10 @@ export function mountMarketLamps(roots: Object3D[]) {
     throw error;
   }
   function dispose() {
-    for (const { mesh, original, material } of lenses.values()) {
+    for (const { mesh, original, material, pool } of lenses.values()) {
       mesh.material = original;
       material.dispose();
+      if (pool) pools.remove(pool);
     }
     lenses.clear();
   }
@@ -52,7 +64,11 @@ export function mountMarketLamps(roots: Object3D[]) {
   return {
     advance(delta: number, reduced: boolean) {
       if (!reduced) seconds += delta;
-      for (const [id, { material }] of lenses) material.emissiveIntensity = lampEmission(id, seconds, reduced);
+      for (const [id, { material, pool }] of lenses) {
+        const signal = lampEmission(id, seconds, reduced);
+        material.emissiveIntensity = signal;
+        if (pool) pool.intensity = 0.55 * signal / 6;
+      }
     },
     dispose,
   };

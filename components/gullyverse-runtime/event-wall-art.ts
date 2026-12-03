@@ -367,7 +367,8 @@ export function weatherPoster(
 
   const rng = mulberry32(Number.isFinite(seed) ? Math.trunc(seed) : 0);
 
-  desaturatePoster(ctx, w, h, 0.3);
+  // Light fade only (R42: every review read the wall as uniform sepia; the warm tube already shifts it).
+  desaturatePoster(ctx, w, h, 0.1);
   applyConcreteGrime(ctx, w, h, rng);
   applyFoldShading(ctx, w, h, rng);
   applyTornEdges(ctx, w, h, rng);

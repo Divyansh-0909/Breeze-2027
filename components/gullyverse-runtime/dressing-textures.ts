@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { accommodation } from "@/lib/accommodation";
+import { graffitiPatches } from "./graffiti-tags";
 
 /**
  * Procedural canvas atlases for the Phase 2 courtyard dressing (courtyard-dressing.ts). Everything is drawn once per
@@ -123,7 +124,7 @@ export function blobTexture() {
  * (W × W square below: zone stencils, chalk and rate boards, key board, register, mesh grille). Alpha atlas, 2:3.
  */
 export function decalAtlas(size: number) {
-  const W = size, H = size / 2, full = H + size, { c, g } = canvas(W, full);
+  const W = size, H = size / 2, full = H + size * 3, { c, g } = canvas(W, full);
   seed = 0x2b9d;
   g.clearRect(0, 0, W, full);
   const font = (px: number) => `900 ${px}px Impact, "Arial Black", "Helvetica Neue", sans-serif`;
@@ -192,7 +193,8 @@ export function decalAtlas(size: number) {
     flyerCells.push({ rect: [x, y, w, h], title });
   });
   const zones = zoneCells(g, H, W, full);
-  return { texture: texture(c), gullyVerse, breeze, flyers, flyerCells, zones };
+  const graffiti = graffitiPatches(g, H + size, W, full); // graffiti-tags.ts: six cluttered graffiti patches (S × 2S)
+  return { texture: texture(c), gullyVerse, breeze, flyers, flyerCells, zones, graffiti };
 }
 
 /** Accommodation tiers on the rate board, from lib/accommodation.ts (at most four rows fit). */
@@ -434,24 +436,75 @@ function zoneCells(g: CanvasRenderingContext2D, oy: number, S: number, H: number
   const [grX, grY, grW, grH] = cell(0.585, 0.508, 0.36, 0.36);
   g.save();
   g.beginPath(); g.rect(grX, grY, grW, grH); g.clip();
-  // Counter grille (railway enquiry window): sparse thin bars, so the clerk behind it stays visible.
-  const cells = 12, step = grW / cells, bar = Math.max(1.5, step * 0.09);
-  const drawBar = (bx: number, by: number, bw: number, bh: number, vert: boolean) => {
-    g.fillStyle = "#3a2617"; g.fillRect(bx, by, bw, bh);
-    g.fillStyle = "#6e4127";
-    for (let k = 0; k < 6; k++) {
-      if (vert) g.fillRect(bx, by + rand() * (bh - step), bw, step * (0.4 + rand()));
-      else g.fillRect(bx + rand() * (bw - step), by, step * (0.4 + rand()), bh);
+  // Counter grille (the Contact reference): rusted chain-link, woven wire diamonds open enough that the lit booth and the
+  // clerk read through it, held in a heavy angle-iron frame with a flat inner lip, scabbed and streaked with rust.
+  const frame = Math.max(4, grW * 0.045), lip = frame * 0.42;
+  const inX = grX + frame, inY = grY + frame, inW = grW - frame * 2, inH = grH - frame * 2;
+  {
+    const diamonds = 15, pitch = inW / diamonds, wire = Math.max(1.4, pitch * 0.075);
+    g.save();
+    g.beginPath(); g.rect(inX, inY, inW, inH); g.clip();
+    g.lineCap = "round";
+    // Two families of diagonal wires cross into diamonds (a = x − y and b = x + y on a `pitch` step), knuckles where they meet.
+    const span = inW + inH;
+    for (const dir of [1, -1]) {
+      for (let pass = 0; pass < 2; pass++) {
+        // Dark core first, then a thinner, warmer highlight offset up-left (light from the bulb inside and the street).
+        g.save();
+        if (pass) g.translate(-wire * 0.18, -wire * 0.18);
+        g.beginPath();
+        for (let c = -span * 1.5; c <= span * 1.5; c += pitch) {
+          const x0 = inX + c, y0 = inY;
+          g.moveTo(x0, y0); g.lineTo(x0 + (dir * span) / GRILLE_ASPECT, y0 + span);
+        }
+        g.strokeStyle = pass === 0 ? (dir > 0 ? "#2b1d14" : "#3d2a1b") : "rgba(176,122,74,0.6)";
+        g.lineWidth = pass === 0 ? wire : wire * 0.38;
+        g.stroke();
+        g.restore();
+      }
     }
-  };
-  for (let i = 0; i <= cells; i++) {
-    const pos = i * step;
-    drawBar(i === cells ? grX + grW - bar : Math.max(grX, grX + pos - bar / 2), grY, bar, grH, true);
-    drawBar(grX, i === cells ? grY + grH - bar : Math.max(grY, grY + pos - bar / 2), grW, bar, false);
+    // Rust: orange-brown scabs at random knuckles, darker runs beneath some of them, and a few broken links.
+    for (let k = 0; k < 140; k++) {
+      const col = Math.floor(rand() * (diamonds + 1)), row = Math.floor(rand() * (inH / (pitch * GRILLE_ASPECT / 2)));
+      const x = inX + col * pitch + (row % 2 ? pitch / 2 : 0), y = inY + row * pitch * GRILLE_ASPECT / 2;
+      const r = wire * (0.7 + rand() * 1.1);
+      g.fillStyle = rand() < 0.55 ? "rgba(132,64,28,0.85)" : rand() < 0.5 ? "rgba(92,44,22,0.9)" : "rgba(170,98,48,0.75)";
+      g.beginPath(); g.ellipse(x, y, r, r * (0.7 + rand() * 0.6), rand() * 3, 0, Math.PI * 2); g.fill();
+      if (rand() < 0.3) {
+        g.strokeStyle = "rgba(80,38,18,0.55)"; g.lineWidth = wire * 0.5;
+        g.beginPath(); g.moveTo(x, y); g.lineTo(x + (rand() - 0.5) * wire, y + pitch * (0.3 + rand() * 0.6)); g.stroke();
+      }
+    }
+    // A few links bent out of line, so the mesh is not perfectly regular.
+    g.strokeStyle = "#3a2618"; g.lineWidth = wire;
+    for (let k = 0; k < 6; k++) {
+      const x = inX + rand() * inW, y = inY + rand() * inH;
+      g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + pitch * 0.4, y + pitch * 0.2, x + pitch * 0.15, y + pitch * 0.6); g.stroke();
+    }
+    g.restore();
   }
-  g.strokeStyle = "#3a2617"; g.lineWidth = Math.max(2, bar * 1.4);
-  g.strokeRect(grX + g.lineWidth / 2, grY + g.lineWidth / 2, grW - g.lineWidth, grH - g.lineWidth);
+  // The frame: angle iron, a lit top-left edge and a shadowed inner lip, chipped paint and rust runs streaking down.
+  g.save();
+  g.beginPath(); g.rect(grX, grY, grW, grH); g.rect(inX, inY, inW, inH); g.clip("evenodd");
+  const iron = g.createLinearGradient(grX, grY, grX + grW, grY + grH);
+  iron.addColorStop(0, "#6b4a32"); iron.addColorStop(0.35, "#4a3122"); iron.addColorStop(0.7, "#5b3b26"); iron.addColorStop(1, "#2e1f16");
+  g.fillStyle = iron; g.fillRect(grX, grY, grW, grH);
+  for (let k = 0; k < 220; k++) {
+    const x = grX + rand() * grW, y = grY + rand() * grH, s = frame * (0.08 + rand() * 0.35);
+    g.fillStyle = k % 4 === 0 ? "rgba(168,104,58,0.65)" : k % 4 === 1 ? "rgba(48,30,20,0.7)" : k % 4 === 2 ? "rgba(122,58,26,0.7)" : "rgba(96,100,92,0.35)";
+    g.fillRect(x, y, s, s * (0.5 + rand() * 1.8));
+  }
+  for (let k = 0; k < 26; k++) {
+    const x = grX + rand() * grW, y = grY + rand() * grH * 0.8, len = grH * (0.05 + rand() * 0.25);
+    const run = g.createLinearGradient(0, y, 0, y + len);
+    run.addColorStop(0, "rgba(120,58,24,0.55)"); run.addColorStop(1, "rgba(120,58,24,0)");
+    g.fillStyle = run; g.fillRect(x, y, frame * (0.06 + rand() * 0.12), len);
+  }
+  g.fillStyle = "rgba(196,150,104,0.35)"; g.fillRect(grX, grY, grW, frame * 0.12); g.fillRect(grX, grY, frame * 0.12, grH);
+  g.fillStyle = "rgba(16,10,7,0.6)";
+  g.fillRect(inX - lip, inY - lip, inW + lip * 2, lip * 0.45); g.fillRect(inX - lip, inY - lip, lip * 0.45, inH + lip * 2);
   g.restore();
+  g.restore(); // the cell clip opened at step 10
 
   return {
       lineupSoon: uv(lsX, lsY, lsW, lsH, W, H),
@@ -466,6 +519,9 @@ function zoneCells(g: CanvasRenderingContext2D, oy: number, S: number, H: number
       grille: uv(grX, grY, grW, grH, W, H),
   };
 }
+
+/** The contact grille's panels are this many times wider than tall (zone-dressing.ts: three panels over the window). */
+const GRILLE_ASPECT = 1.5;
 
 /** Soft fBm noise for the dust haze (greyscale, tileable enough at this scale). */
 export function hazeTexture() {

@@ -4,6 +4,7 @@ import { eventCatalogUnavailableMessage, readEventCatalog } from "@/lib/events/c
 import { AddToCartEvent } from "@/components/product/AddToCart";
 import Image from "next/image";
 import { Badge } from "@/components/ui/badge";
+import { eventPoster } from "@/lib/events/poster-art";
 
 export default async function Page({
   params,
@@ -45,24 +46,8 @@ export default async function Page({
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 lg:gap-12">
           {/* Image Section */}
           <div className="relative w-full aspect-[3/4] max-w-[500px] mx-auto lg:mx-0 rounded-2xl overflow-hidden shadow-2xl">
-            {event.image_url ? (
-              <Image
-                src={
-                  event.image_url.startsWith("http")
-                    ? event.image_url
-                    : `https://media.breezesnu.com/${event.image_url}`
-                }
-                alt={`${event.event_name} poster`}
-                fill
-                className="object-cover"
-                priority
-                unoptimized
-              />
-            ) : (
-              <div className="w-full h-full bg-gradient-to-br from-purple-600 to-purple-900 flex items-center justify-center">
-                <span className="text-white text-2xl">No Image Available</span>
-              </div>
-            )}
+            <Image src={eventPoster(event)} alt={event.event_name + " poster"} fill
+              className="object-cover" priority unoptimized />
             {!event.registration_open && (
               <div className="absolute top-4 right-4">
                 <Badge

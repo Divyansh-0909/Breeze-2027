@@ -30,8 +30,10 @@ export type Budget = {
   crowdAvatars: number;
 };
 
+// localLights (runtime spot lights, specular only on baked surfaces; light pools carry the diffuse): 8 -> 4 on high in
+// the 3 Dec 2026 perf pass, ~1.5 ms of the GTX 1650's 1080p plaza frame for a few highlights.
 const budgets: Record<DeviceTier, Omit<Budget, "tier">> = {
-  high: { dprCap: 1.75, shadowCasters: 2, shadowMapSize: 1024, localLights: 8, textureSize: 1024, anisotropy: 16, bump: 0.42,
+  high: { dprCap: 1.75, shadowCasters: 2, shadowMapSize: 1024, localLights: 4, textureSize: 1024, anisotropy: 16, bump: 0.42,
     hazePlanes: 4, bloom: true, fogDensity: 0.011, sharpProbes: true, crowdAvatars: 15 },
   medium: { dprCap: 1.5, shadowCasters: 1, shadowMapSize: 1024, localLights: 6, textureSize: 512, anisotropy: 8, bump: 0.38,
     hazePlanes: 3, bloom: false, fogDensity: 0.011, sharpProbes: false, crowdAvatars: 15 },

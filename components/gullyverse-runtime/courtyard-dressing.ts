@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { facadeKey, groutCode } from "./facades";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import type { Fidelity } from "./fidelity";
 import type { Cone } from "./light-pools";
@@ -15,7 +16,7 @@ import { blobTexture, decalAtlas, emissiveAtlas, hazeTexture, propAtlas, type Re
  * stepping back per floor, right x ≈ 15.5 … 16.3, back z ≈ −50.3 … −51.8; screen centre (0, 11.59, −45.72)).
  */
 export const FLOOR = 7.2;
-export const SODIUM = new THREE.Color("#c4883e"), TUBE = new THREE.Color("#dbeaee"), TUNGSTEN = new THREE.Color("#ffb870");
+export const SODIUM = new THREE.Color("#c4883e"), TUBE = new THREE.Color("#ffe1b9"), TUNGSTEN = new THREE.Color("#ffb870");
 export type V = [number, number, number];
 export const vec = (p: V) => new THREE.Vector3(...p);
 
@@ -40,9 +41,9 @@ function bundle(a: V, b: V, count: number, sag: number, spread: number, radius: 
   }
 }
 /** A straight pipe between two points (open cylinder, 4 sides). */
-export function strut(a: THREE.Vector3, b: THREE.Vector3, radius: number) {
+export function strut(a: THREE.Vector3, b: THREE.Vector3, radius: number, sides = 4) {
   const dir = new THREE.Vector3().subVectors(b, a), length = dir.length();
-  const g = new THREE.CylinderGeometry(radius, radius, length, 4, 1, true);
+  const g = new THREE.CylinderGeometry(radius, radius, length, sides, 1, true);
   g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize()));
   g.translate((a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2);
   return g;
@@ -106,8 +107,8 @@ const truss = { x: 7.9, z: -45.7, depth: 0.45, top: 15.2, chord: 0.025, lacing: 
  * `bulb`: a bare hanging tungsten bulb (cord up to height `cord`); `practical`: an existing baked fixture that only gains a
  * glow and a pool. `active` limits the lamp's pool to the camera's zone (light-pools.ts registry).
  */
-export type Lamp = { kind: "sodium" | "tube" | "bulb" | "practical"; housing: V; facing: V; pool: V; radius: number; colour: THREE.Color;
-  intensity: number; soffitFrom?: V; soffit?: number; cord?: number; active?: (eye: THREE.Vector3) => boolean; label?: string; glow?: [number, number]; cone?: Cone };
+export type Lamp = { kind: "sodium" | "tube" | "bulb" | "cage" | "practical"; housing: V; facing: V; pool: V; radius: number; colour: THREE.Color;
+  intensity: number; lensTint?: boolean; soffitFrom?: V; soffit?: number; cord?: number; active?: (eye: THREE.Vector3) => boolean; label?: string; glow?: [number, number]; cone?: Cone };
 const lampSpecs: Lamp[] = [
   // Right-wing balcony building: the overhangs reach only ~0.9 m from the wall (to x ≈ 15.1–15.4; probed). The lamps hang
   // just inside the edge, under the roof eave (sodium, ~19.0) and the floor-2 overhang (cool tube, ~15.9), found by a ray
@@ -285,6 +286,14 @@ export function mountCourtyardDressing(plaza: THREE.Object3D, fidelity: Fidelity
   for (const side of [-1, 1]) {
     const cx = side * truss.x, c = corners(cx);
     for (const [x, z] of c) steel.push(strut(vec([x, FLOOR, z]), vec([x, truss.top + half, z]), truss.chord));
+    const front = truss.z + half;
+    for (const y of [FLOOR + 0.9, FLOOR + 3.15, FLOOR + 5.4, truss.top - 0.17]) {
+      const x = cx + side * half;
+      steel.push(new THREE.BoxGeometry(0.13, 0.19, 0.064).translate(x, y, front));
+      for (const offset of [-0.057, 0.057]) {
+        steel.push(strut(vec([x, y + offset, front]), vec([x, y + offset, front + 0.051]), 0.018));
+      }
+    }
     for (let y = FLOOR, k = 0; y < truss.top; y += truss.depth, k++) for (let f = 0; f < 4; f++) {
       const [x0, z0] = c[f], [x1, z1] = c[(f + 1) % 4];
       steel.push(strut(vec([x0, y + (k % 2 ? truss.depth : 0), z0]), vec([x1, y + (k % 2 ? 0 : truss.depth), z1]), truss.lacing));
@@ -310,6 +319,23 @@ export function mountCourtyardDressing(plaza: THREE.Object3D, fidelity: Fidelity
     if (lamp.kind === "bulb") { // cord up to the ceiling and a small socket
       steel.push(strut(at.clone().add(new THREE.Vector3(0, 0.05, 0)), vec([at.x, lamp.cord ?? at.y + 0.4, at.z]), 0.005));
       const socket = new THREE.CylinderGeometry(0.018, 0.022, 0.05, 6); socket.translate(at.x, at.y + 0.055, at.z); steel.push(socket);
+      continue;
+    }
+    if (lamp.kind === "cage") {
+      const mount = new THREE.BoxGeometry(0.13, 0.22, 0.08).translate(at.x + 0.38, at.y + 0.12, at.z);
+      steel.push(mount, strut(at.clone().add(new THREE.Vector3(0, 0.16, 0)),
+        at.clone().add(new THREE.Vector3(0.38, 0.18, 0)), 0.021));
+      for (const y of [-0.155, -0.057, 0.060, 0.153]) {
+        const ring = new THREE.TorusGeometry(0.105, 0.008, 5, 12).rotateX(Math.PI / 2);
+        steel.push(ring.translate(at.x, at.y + y, at.z));
+      }
+      for (let i = 0; i < 8; i++) {
+        const x = at.x + 0.105 * Math.cos(i * Math.PI / 4), z = at.z + 0.105 * Math.sin(i * Math.PI / 4);
+        steel.push(strut(vec([x, at.y - 0.155, z]), vec([x, at.y + 0.153, z]), 0.008));
+      }
+      for (const y of [-0.174, 0.175]) {
+        steel.push(new THREE.CylinderGeometry(0.114, 0.11, 0.036, 12).translate(at.x, at.y + y, at.z));
+      }
       continue;
     }
     if (lamp.kind === "sodium") {
@@ -355,11 +381,18 @@ export function mountCourtyardDressing(plaza: THREE.Object3D, fidelity: Fidelity
     if (lamp.kind === "bulb") { // a small glowing box standing in for the bulb
       const bulb = atlasBox(0.06, 0.08, 0.06, Array(6).fill(emissive.sodiumLens)), at = vec(lamp.housing);
       bulb.translate(at.x, at.y, at.z);
-      bulb.setAttribute("color", new THREE.Float32BufferAttribute(new Array(bulb.getAttribute("position").count * 3).fill(1), 3));
+      bulb.setAttribute("color", new THREE.Float32BufferAttribute(new Array(bulb.getAttribute("position").count * 3)
+        .fill(lamp.label === "contact bulb" ? 2.5 : 1), 3));
       glowParts.push(bulb);
       continue;
     }
-    if (lamp.kind === "sodium") {
+    if (lamp.kind === "cage") {
+      const at = vec(lamp.housing), body = new THREE.CylinderGeometry(0.094, 0.094, 0.29, 12, 1);
+      toRegion(body, emissive.sodiumLens);
+      body.translate(at.x, at.y, at.z);
+      body.setAttribute("color", new THREE.Float32BufferAttribute(new Array(body.getAttribute("position").count * 3).fill(2.3), 3));
+      glowParts.push(body);
+    } else if (lamp.kind === "sodium") {
       const lens = vec(lamp.housing).addScaledVector(out, 0.42).add(new THREE.Vector3(0, -0.105, 0));
       glowParts.push(quad(lens, new THREE.Vector3(0, -1, 0), 0.28, 0.2, emissive.sodiumLens, 1.0));
       glowParts.push(quad(lens.clone().addScaledVector(out, 0.175).add(new THREE.Vector3(0, 0.1, 0)), out, 0.28, 0.12, emissive.sodiumLens, 0.9));
@@ -367,8 +400,16 @@ export function mountCourtyardDressing(plaza: THREE.Object3D, fidelity: Fidelity
       const lens = vec(lamp.housing).addScaledVector(out, 0.1).add(new THREE.Vector3(0, -0.036, 0));
       // The tube runs along its wall: on a wall facing ±x the down-facing quad turns a quarter about the lens.
       const g = quad(lens, new THREE.Vector3(0, -1, 0), 1.15, 0.05, emissive.tubeLens, 1.0);
-      glowParts.push(Math.abs(out.x) > 0.5 ? rotateAbout(g, lens, Math.PI / 2) : g);
-      glowParts.push(quad(lens.clone().addScaledVector(out, 0.065).add(new THREE.Vector3(0, 0.03, 0)), out, 1.15, 0.05, emissive.tubeLens, 0.9));
+      const face = quad(lens.clone().addScaledVector(out, 0.065).add(new THREE.Vector3(0, 0.03, 0)), out, 1.15, 0.05, emissive.tubeLens, 0.9);
+      if (lamp.lensTint) {
+        for (const geometry of [g, face]) {
+          const colours = geometry.getAttribute("color");
+          for (let i = 0; i < colours.count; i++) {
+            colours.setXYZ(i, colours.getX(i) * lamp.colour.r, colours.getY(i) * lamp.colour.g, colours.getZ(i) * lamp.colour.b);
+          }
+        }
+      }
+      glowParts.push(Math.abs(out.x) > 0.5 ? rotateAbout(g, lens, Math.PI / 2) : g, face);
     }
   }
   const glowGeometry = merge(glowParts, ["position", "normal", "uv", "color"]);
@@ -394,11 +435,12 @@ export function mountCourtyardDressing(plaza: THREE.Object3D, fidelity: Fidelity
   });
   lamps.forEach((lamp, i) => {
     const out = vec(lamp.facing);
-    const bare = lamp.kind === "bulb" || lamp.kind === "practical";
+    const bare = lamp.kind === "bulb" || lamp.kind === "practical" || lamp.kind === "cage";
     const at = bare ? vec(lamp.housing)
       : vec(lamp.housing).addScaledVector(out, lamp.kind === "sodium" ? 0.5 : 0.18).add(new THREE.Vector3(0, -0.12, 0));
     sprites.setMatrixAt(i, new THREE.Matrix4().makeTranslation(at.x, at.y, at.z));
-    const c = lamp.colour.clone().multiplyScalar(lamp.kind === "sodium" ? 0.32 : lamp.kind === "bulb" ? 0.26 : 0.18);
+    const glowStrength = lamp.kind === "sodium" ? 0.32 : lamp.kind === "cage" ? 0.30 : lamp.kind === "bulb" ? 0.26 : 0.18;
+    const c = lamp.colour.clone().multiplyScalar(glowStrength);
     colours.set([c.r, c.g, c.b], i * 3);
     sizes.set(lamp.glow ?? (lamp.kind === "sodium" ? [0.95, 0.95] : lamp.kind === "bulb" ? [0.5, 0.5] : [1.25, 0.28]), i * 2);
   });
@@ -482,8 +524,52 @@ export function mountCourtyardDressing(plaza: THREE.Object3D, fidelity: Fidelity
   const decalMaterial = new THREE.MeshBasicMaterial({ map: decals.texture, vertexColors: true, transparent: true, alphaTest: 0.02, depthWrite: false,
     polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, toneMapped: true, fog: true });
   // Lit by the lamp pools on top of their fixed (bake-standing) brightness (light-pools.ts patchUnlit).
-  decalMaterial.onBeforeCompile = shader => fidelity.pools.patchUnlit(shader);
-  decalMaterial.customProgramCacheKey = () => `breeze-decal-${fidelity.pools.key()}`;
+  decalMaterial.onBeforeCompile = shader => {
+    fidelity.pools.patchUnlit(shader);
+    // Painted graffiti (vertex blue >= 10, zone-dressing.ts) is worn with the wall it is on (material pass): paint is
+    // missing in the plaster's pores and cracks up close (faded out 2.5 … 6 m, so it never shimmers), takes the
+    // wall's tonal variation, and darkens with the rising damp at the foot of the wall. Other decals are untouched.
+    const surfaces = fidelity.surfaces;
+    if (!surfaces) return;
+    shader.uniforms.breezePlasterSheet = { value: surfaces.textures.plaster };
+    shader.uniforms.breezeDetailSheet = { value: surfaces.detail };
+    shader.vertexShader = shader.vertexShader
+      .replace("#include <common>", "#include <common>\nvarying vec3 vBreezeGraffitiW;\nvarying vec3 vBreezeGraffitiN;")
+      .replace("#include <project_vertex>", "#include <project_vertex>\nvBreezeGraffitiW = (modelMatrix * vec4(transformed, 1.0)).xyz;\nvBreezeGraffitiN = normalize(mat3(modelMatrix) * normal);");
+    shader.fragmentShader = shader.fragmentShader
+      .replace("#include <common>", `#include <common>
+varying vec3 vBreezeGraffitiW;
+varying vec3 vBreezeGraffitiN;
+uniform sampler2D breezePlasterSheet;
+uniform sampler2D breezeDetailSheet;
+${groutCode()}`)
+      .replace("#include <color_fragment>", `{
+  vec3 vc = vColor;
+  if (vc.b > 5.0) {
+    float inkOpacity = clamp(vc.b - 10.0, 0.0, 1.0);
+    vc.b = vc.r;
+    vec3 an = abs(vBreezeGraffitiN);
+    vec2 wuv = an.x > an.z ? vBreezeGraffitiW.zy : vBreezeGraffitiW.xy;
+    vec4 base = texture2D(breezePlasterSheet, wuv * 0.25);
+    float near = 1.0 - smoothstep(2.5, 6.0, distance(cameraPosition, vBreezeGraffitiW));
+    vec4 fine = texture2D(breezeDetailSheet, mat2(0.96, -0.28, 0.28, 0.96) * wuv * 1.6667);
+    float keep = mix(1.0, smoothstep(0.3, 0.7, fine.a), near) * (1.0 - 0.45 * smoothstep(0.62, 0.7, 1.0 - base.b));
+    float tone = mix(1.0, base.r * 1.5, 0.55) * mix(1.0, fine.r * 1.5, 0.5 * near);
+    float hb = vBreezeGraffitiW.y - clamp(7.2 - (vBreezeGraffitiW.z + 14.0) * 0.05, 6.0, 7.2);
+    tone *= mix(0.6, 1.0, smoothstep(0.05, 0.6, hb));
+    // On the tile skirting the recessed grout lines break the paint (it skips over them, darker where it caught).
+    float grout = breezeDadoGrout(vBreezeGraffitiW);
+    keep *= 1.0 - 0.92 * grout; tone *= 1.0 - 0.25 * grout;
+    // A grainy spray edge up close (the atlas stroke edge is soft): the plaster grain decides where the mist landed.
+    float sprayEdge = smoothstep(0.15, 0.7, diffuseColor.a + (fine.r * 1.5 - 1.0) * 0.9 + (fine.a - 0.88) * 0.6);
+    diffuseColor.a = mix(diffuseColor.a, sprayEdge, near * (1.0 - smoothstep(0.85, 1.0, diffuseColor.a)));
+    diffuseColor.a *= keep * inkOpacity;
+    diffuseColor.rgb *= tone; breezeAlbedo *= tone;
+  }
+  diffuseColor.rgb *= vc;
+}`);
+  };
+  decalMaterial.customProgramCacheKey = () => `breeze-decal-${fidelity.pools.key()}-graffiti${fidelity.surfaces ? 1 : 0}-${facadeKey}`;
   disposables.push(decalMaterial);
   let decalMesh: THREE.Object3D | null = null, laneDecalMesh: THREE.Object3D | null = null;
   if (decalParts.length) {
@@ -504,7 +590,7 @@ export function mountCourtyardDressing(plaza: THREE.Object3D, fidelity: Fidelity
   const hazeGeometry = new THREE.PlaneGeometry(1, 1); hazeGeometry.translate(0, 0.5, 0);
   const hazeUniforms = THREE.UniformsUtils.merge([THREE.UniformsLib.fog, {
     hazeNoise: { value: noise }, hazeColour: { value: new THREE.Color(0.62, 0.64, 0.66) },
-    hazeAlpha: { value: budget.tier === "low" ? 0.22 : 0.2 }, hazeTime: { value: 0 },
+    hazeAlpha: { value: budget.tier === "low" ? 0.044 : 0.038 }, hazeTime: { value: 0 },
   }]);
   hazeUniforms.hazeNoise.value = noise;
   const hazeMaterial = new THREE.ShaderMaterial({ vertexShader: hazeVertex, fragmentShader: hazeFragment, uniforms: hazeUniforms, transparent: true,
@@ -514,7 +600,7 @@ export function mountCourtyardDressing(plaza: THREE.Object3D, fidelity: Fidelity
   for (let i = 0; i < hazeCount; i++) {
     const z = -44.4 + (i / Math.max(1, hazeCount - 1)) * 5.6, x = (i % 2 ? 1.5 : -1.2); // ahead of the viewing spot (z −35.5)
     haze.setMatrixAt(i, new THREE.Matrix4().makeTranslation(x, FLOOR + 0.05, z));
-    hazeSizes.set([15 - i * 0.6, 4.6 + (i % 2) * 0.8], i * 2); hazeSeeds[i] = i * 0.37;
+    hazeSizes.set([15 - i * 0.6, 1.16 + (i % 2) * 0.27], i * 2); hazeSeeds[i] = i * 0.37;
   }
   hazeGeometry.setAttribute("hazeSize", new THREE.InstancedBufferAttribute(hazeSizes, 2));
   hazeGeometry.setAttribute("hazeSeed", new THREE.InstancedBufferAttribute(hazeSeeds, 1));
@@ -562,7 +648,7 @@ export function mountCourtyardDressing(plaza: THREE.Object3D, fidelity: Fidelity
       spill.copy(neutral).lerp(current, 0.6);
       screenPool.colour.copy(spill);
       screenPool.intensity = 0.28 + 0.28 * (current.r * 0.2126 + current.g * 0.7152 + current.b * 0.0722);
-      hazeUniforms.hazeColour.value.copy(hazeBase).lerp(current, 0.48);
+      hazeUniforms.hazeColour.value.copy(hazeBase).lerp(current, 0.27);
     },
     dispose() {
       group.removeFromParent();

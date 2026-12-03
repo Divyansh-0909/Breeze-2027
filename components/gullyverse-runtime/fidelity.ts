@@ -6,7 +6,11 @@ import { deviceBudget, type Budget } from "./device-tier";
 import { classifySurface, gradeCode, gradeDeclare, SurfaceLibrary, type SurfaceClass } from "./gully-materials";
 import { LightPools } from "./light-pools";
 import { signWearCode, signWearDeclare, signWearRoughness } from "./sign-wear";
-import { holeCode } from "./contact-booth";
+import { booth, contactCards, holeCode, windowHole } from "./contact-booth";
+import { roadReflectionCode } from "./facades";
+import { PlazaReflection } from "./plaza-reflection";
+
+const accommodationLimewash = /\/ L1 \/ faded blue-green pl$/;
 
 /**
  * Restores Rev15Z surfaces the baked exports lost, using data extracted from the locked Blender master
@@ -75,6 +79,8 @@ function glslChain(chain: Chain, vector: string) {
  */
 type Zone = { id: "lane" | "plaza"; probe: string; lights: { desktop: string[]; mobile: string[] } };
 const streetLamps = ["L01 local pool", "L03 local pool", "L04 local pool", "L06 local pool"];
+const standingWater = /edge pool E\d+|recessed pothole water P\d+/i;
+const committeeUpperWall = /B1 \/ (?:localized render repair|mineral concrete)/i;
 const zones: Zone[] = [
   { id: "lane", probe: "market-north", lights: {
     desktop: [...streetLamps, "Warm open-shop spill 1.002", "Warm open-shop spill 2.002", "Warm open-shop spill 3.002",
@@ -103,9 +109,12 @@ export class Fidelity {
   surfaces: SurfaceLibrary | null = null;
   /** Diffuse light pools for fixtures added after the bake (light-pools.ts). */
   readonly pools: LightPools;
+  readonly reflection: PlazaReflection | null;
   constructor(private renderer: THREE.WebGLRenderer, private mobile: boolean, transcoderPath: string) {
     this.budget = deviceBudget(renderer.getContext());
     this.pools = new LightPools(this.budget);
+    this.reflection = !mobile && this.budget.tier === "high" && renderer.extensions.has("EXT_color_buffer_float")
+      ? new PlazaReflection() : null;
     this.ready = this.load(transcoderPath);
     this.ready.catch(() => {}); // Loaders fall back to the exported surfaces.
   }
@@ -153,6 +162,49 @@ export class Fidelity {
     } finally { pmrem.dispose(); }
   }
 
+  private small: { mesh: THREE.Mesh; centre: THREE.Vector3; mask: number; far: boolean }[] = [];
+  private smallChildren = -1;
+  private smallEye = new THREE.Vector3(1e9, 0, 0);
+
+  /**
+   * Phones only: tiny (radius < 0.4 m), non-emissive single meshes beyond 10 m are not drawn. The market lane keeps
+   * dozens of separate packets, labels and fittings; on an Adreno 642L each costs a draw call and the market approach
+   * was CPU-bound on draw submission (perf pass, 3 Dec 2026). Hidden through the render layer, not `visible`, so the
+   * lane culling, crowd and zone dressing (which toggle `visible`) are unaffected. Rebuilt as chunks stream in.
+   */
+  private cullSmall(scene: THREE.Scene, camera: THREE.Camera) {
+    if (this.budget.tier !== "low") return;
+    if (scene.children.length !== this.smallChildren) {
+      this.smallChildren = scene.children.length;
+      for (const s of this.small) s.mesh.layers.mask = s.mask;
+      this.small = [];
+      const sphere = new THREE.Sphere();
+      scene.traverse(object => {
+        const mesh = object as THREE.Mesh;
+        if (!mesh.isMesh || (mesh as unknown as THREE.SkinnedMesh).isSkinnedMesh || (mesh as unknown as THREE.BatchedMesh).isBatchedMesh ||
+            (mesh as unknown as THREE.InstancedMesh).isInstancedMesh || !mesh.geometry) return;
+        const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+        if (materials.some(m => {
+          const e = (m as THREE.MeshStandardMaterial).emissive;
+          return (m as THREE.MeshStandardMaterial).emissiveMap || (e && e.r + e.g + e.b > 0.01);
+        })) return;
+        if (!mesh.geometry.boundingSphere) mesh.geometry.computeBoundingSphere();
+        sphere.copy(mesh.geometry.boundingSphere!).applyMatrix4(mesh.matrixWorld);
+        if (sphere.radius >= 0.4) return;
+        this.small.push({ mesh, centre: sphere.center.clone(), mask: mesh.layers.mask, far: false });
+      });
+      this.smallEye.set(1e9, 0, 0);
+    }
+    if (camera.position.distanceToSquared(this.smallEye) < 0.25) return;
+    this.smallEye.copy(camera.position);
+    for (const s of this.small) {
+      const far = s.centre.distanceToSquared(camera.position) > 100;
+      if (far === s.far) continue;
+      s.far = far;
+      s.mesh.layers.mask = far ? 0 : s.mask;
+    }
+  }
+
   private lightPool: THREE.SpotLight[] = [];
 
   /** Keeps a fixed number of spot lights (no shader recompiles) on the lamps of the camera's part of the gully. */
@@ -197,6 +249,7 @@ export class Fidelity {
 
   /** Uses the probe of the part of the gully the camera is in for reflections. Call each frame with the camera. */
   updateEnvironment(scene: THREE.Scene, camera: THREE.Camera) {
+    this.cullSmall(scene, camera);
     this.updateLights(scene, camera);
     this.pools.update(camera);
     if (!this.probeEnvs.length) return;
@@ -268,7 +321,11 @@ export class Fidelity {
     const arts = (m.userData.breezeArts as string[] | undefined)?.join("+") ?? "";
     const surface = this.surfaceOf(m);
     const look = `${surface && this.surfaces ? this.surfaces.key(surface) : "none"}-${this.graded(m) ? "grade" : "raw"}-${m.userData.breezeCollapsed ? "flat" : ""}`;
-    return `fid-${this.data.version}-rough${m.userData.breezeMinRoughness ?? 0.75}-${arts}-${m.userData.breezeRoad ?? ""}-${look}-${this.pools.key()}-wear${m.userData.breezeSignWear ?? ""}${m.userData.breezeHole ? `-hole${(m.userData.breezeHole as unknown[]).length}` : ""}`;
+    const source = String(m.userData.breezeSourceName ?? m.name);
+    const repair = accommodationLimewash.test(m.name) ? "-parapet-repair" : committeeUpperWall.test(source)
+      ? "-team-fascia" : /Wall practical diffuser\.005/i.test(source) ? "-team-diffuser" : "";
+    const water = standingWater.test(source) ? "-standing-water" : "";
+    return `fid-${this.data.version}-rough${m.userData.breezeMinRoughness ?? 0.75}-${arts}-${m.userData.breezeRoad ?? ""}-${look}-${this.pools.key()}-wear${m.userData.breezeSignWear ?? ""}${m.userData.breezeHole ? `-hole${(m.userData.breezeHole as unknown[]).length}` : ""}${m.userData.breezeCounter ? "-counter" : ""}${repair}${water}`;
   }
 
   /** Procedural surface class of a prepared material (decided at compile time, after every restyle). */
@@ -314,7 +371,18 @@ export class Fidelity {
     if (surface && this.surfaces) {
       const code = this.surfaces.shader(surface);
       shader.uniforms.breezeSurface = { value: this.surfaces.texture(surface) };
-      if (surface === "plaster") shader.uniforms.breezeGroundSheet = { value: this.surfaces.texture("ground") };
+      if (code.reflection) {
+        shader.uniforms.breezeAsphaltScan = { value: this.surfaces.asphaltScan };
+        shader.uniforms.breezeAsphaltScanReady = this.surfaces.asphaltScanReady;
+        shader.uniforms.breezeAsphaltRepairs = { value: this.surfaces.asphaltRepairs };
+        shader.uniforms.breezeAsphaltRepairsReady = this.surfaces.asphaltRepairsReady;
+      }
+      if (surface === "plaster") {
+        shader.uniforms.breezeGroundSheet = { value: this.surfaces.texture("ground") };
+        shader.uniforms.breezeDetail = { value: this.surfaces.detail };
+        shader.uniforms.breezePlasterScan = { value: this.surfaces.plasterScan };
+        shader.uniforms.breezePlasterScanReady = this.surfaces.plasterScanReady;
+      }
       shader.fragmentShader = shader.fragmentShader
         .replace("#include <common>", `#include <common>\n${code.declare}`)
         .replace("#include <color_fragment>", `#include <color_fragment>\n${code.albedo}`)
@@ -357,12 +425,30 @@ export class Fidelity {
     if (surface && this.surfaces) {
       const code = this.surfaces.shader(surface);
       shader.uniforms.breezeSurface = { value: this.surfaces.texture(surface) };
-      if (surface === "plaster") shader.uniforms.breezeGroundSheet = { value: this.surfaces.texture("ground") };
+      if (code.reflection) {
+        shader.uniforms.breezeAsphaltScan = { value: this.surfaces.asphaltScan };
+        shader.uniforms.breezeAsphaltScanReady = this.surfaces.asphaltScanReady;
+        shader.uniforms.breezeAsphaltRepairs = { value: this.surfaces.asphaltRepairs };
+        shader.uniforms.breezeAsphaltRepairsReady = this.surfaces.asphaltRepairsReady;
+      }
+      if (surface === "plaster") {
+        shader.uniforms.breezeGroundSheet = { value: this.surfaces.texture("ground") };
+        shader.uniforms.breezeDetail = { value: this.surfaces.detail };
+        shader.uniforms.breezePlasterScan = { value: this.surfaces.plasterScan };
+        shader.uniforms.breezePlasterScanReady = this.surfaces.plasterScanReady;
+      }
       shader.fragmentShader = shader.fragmentShader
         .replace("#include <common>", `#include <common>\n${code.declare}`)
         .replace("#include <color_fragment>", `#include <color_fragment>\n${code.albedo}`)
         .replace("#include <normal_fragment_begin>", `${code.roughness}\n#include <normal_fragment_begin>`)
         .replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>\n${code.normal}`);
+      if (code.reflection) {
+        this.reflection?.patch(shader,
+          "smoothstep(0.45, 0.86, breezeStanding) * breezeFloor * step(0.52, vBreezeNormal.y)", "breezeSheet.g");
+        shader.fragmentShader = shader.fragmentShader.replace(
+          "#include <lights_fragment_end>", `${code.bounce}\n#include <lights_fragment_end>\n${code.reflection}`,
+        );
+      }
       // After the declarations: the varyings land directly below #include <common>, ahead of the code that reads them.
       this.worldVaryings(shader);
     }
@@ -371,12 +457,178 @@ export class Fidelity {
         .replace("#include <common>", `#include <common>\n${gradeDeclare}`)
         .replace("#include <color_fragment>", `#include <color_fragment>\n${gradeCode(surface)}`);
     }
-    // Openings cut in the shader (contact-booth.ts): the contact window through the facade, the accommodation doorway.
-    const hole = m.userData.breezeHole as number[] | number[][] | undefined;
-    if (hole) {
-      shader.fragmentShader = shader.fragmentShader.replace("#include <clipping_planes_fragment>", `#include <clipping_planes_fragment>\n${holeCode(hole)}`);
+    if (accommodationLimewash.test(m.name)) {
+      // Blend the brick stencil in the L1 albedo atlas into nearby limewash. The world-space bounds are the same
+      // on desktop and mobile, and the existing runoff and lightmap still read over the repaired surface.
       this.worldVaryings(shader);
+      const mapFragment = THREE.ShaderChunk.map_fragment.replace("diffuseColor *= sampledDiffuseColor;", `
+        vec2 parapetDelta = vBreezeWorld.xz - vec2(-15.68, -20.98);
+        float alongWall = dot(parapetDelta, vec2(0.3214, -0.947));
+        float offWall = dot(parapetDelta, vec2(0.947, 0.3214));
+        vec2 repairBounds = vec2(alongWall / 0.69, (vBreezeWorld.y - 10.85) / 0.42);
+        float repair = (1.0 - smoothstep(0.81, 1.21, length(repairBounds))) * (1.0 - smoothstep(0.03, 0.12, abs(offWall)));
+        if (repair > 0.0) {
+          vec2 limewashUv = vMapUv - vec2(0.114, 0.0);
+          sampledDiffuseColor.rgb = mix(sampledDiffuseColor.rgb, texture2D(map, limewashUv).rgb, repair);
+        }
+        // The old color bake has isolated dark stains along the balcony fascia. Lift the darkest pigment while
+        // leaving the lightmap's shadows intact, so the coping runoff remains the dominant pattern.
+        float parapetFace = smoothstep(-6.7, -5.95, alongWall) * (1.0 - smoothstep(0.78, 1.5, alongWall));
+        parapetFace *= (1.0 - smoothstep(0.095, 0.24, abs(offWall))) *
+          smoothstep(10.23, 10.49, vBreezeWorld.y) * (1.0 - smoothstep(11.36, 11.55, vBreezeWorld.y));
+        float pigment = dot(sampledDiffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722));
+        sampledDiffuseColor.rgb += vec3(0.058, 0.052, 0.042) * parapetFace * (1.0 - smoothstep(0.11, 0.39, pigment));
+        diffuseColor *= sampledDiffuseColor;
+      `);
+      shader.fragmentShader = shader.fragmentShader.replace("#include <map_fragment>", mapFragment);
     }
+    const source = String(m.userData.breezeSourceName ?? m.name);
+    if (committeeUpperWall.test(source)) {
+      // Rebalance the dark triangles baked into the measured east balcony face above the mural.
+      this.worldVaryings(shader);
+      shader.fragmentShader = shader.fragmentShader
+        .replace("#include <color_fragment>", `#include <color_fragment>
+          float muralFascia = (1.0 - smoothstep(0.014, 0.072, abs(vBreezeWorld.x - 15.4785))) *
+            smoothstep(-36.15, -35.20, vBreezeWorld.z) * (1.0 - smoothstep(-28.55, -27.96, vBreezeWorld.z)) *
+            smoothstep(12.93, 13.14, vBreezeWorld.y) * (1.0 - smoothstep(13.99, 14.13, vBreezeWorld.y));
+          float streak = sin(vBreezeWorld.z * 7.4) * 0.061 + sin(vBreezeWorld.z * 17.8 + vBreezeWorld.y * 1.7) * 0.027;
+          vec3 repairedRender = vec3(0.112, 0.079, 0.057) * (0.89 + streak);
+          diffuseColor.rgb = mix(diffuseColor.rgb, repairedRender, muralFascia * 0.93);
+          float upperCourtyard = smoothstep(11.18, 12.25, vBreezeWorld.y) *
+            smoothstep(14.25, 15.16, vBreezeWorld.x) * smoothstep(-40.0, -37.7, vBreezeWorld.z) *
+            (1.0 - smoothstep(-25.2, -22.8, vBreezeWorld.z));
+          diffuseColor.rgb *= mix(vec3(1.0), vec3(0.55, 0.62, 0.72), upperCourtyard);`)
+        .replace("#include <lights_fragment_end>", `#include <lights_fragment_end>
+          reflectedLight.indirectDiffuse = mix(reflectedLight.indirectDiffuse,
+            diffuseColor.rgb * vec3(0.44, 0.36, 0.30), muralFascia * 0.94);`);
+    }
+    if (/Wall practical diffuser\.005/i.test(source)) {
+      shader.fragmentShader = shader.fragmentShader
+        .replace("#include <color_fragment>", "#include <color_fragment>\ndiffuseColor.rgb *= vec3(0.19, 0.16, 0.12);")
+        .replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\ntotalEmissiveRadiance *= vec3(0.037, 0.018, 0.009);");
+    }
+    // Openings cut in the shader (contact-booth.ts): the contact window through the facade, the accommodation doorway.
+    // The contact window is cut out of the facade geometry (zone-dressing.ts) where it can be, so those materials carry
+    // `breezeCounter` (the counter finish below) without a hole: a `discard` costs early depth rejection on the whole wall.
+    const hole = m.userData.breezeHole as number[] | number[][] | undefined;
+    const counter = m.userData.breezeCounter === true ||
+      !!hole && (hole === windowHole || (Array.isArray(hole[0]) && (hole as number[][]).includes(windowHole)));
+    if (hole || counter) {
+      if (hole) shader.fragmentShader = shader.fragmentShader.replace("#include <clipping_planes_fragment>", `#include <clipping_planes_fragment>\n${holeCode(hole)}`);
+      this.worldVaryings(shader);
+      if (this.surfaces && counter) {
+        shader.uniforms.breezeCounterFinish = { value: this.surfaces.detail };
+        shader.uniforms.breezeContactTimber = { value: this.surfaces.contactTimber };
+        shader.uniforms.breezeContactTimberReady = this.surfaces.contactTimberReady;
+        const [tx, tz, nx, nz, left, right, bottom, top] = windowHole.map(value => value.toFixed(4));
+        const cardShadows = contactCards.map(([offset]) => `{
+          float cardEdge = length(max(abs(vec2(contactU - ${(booth.mid + offset).toFixed(4)}, contactDepth + 21.590)) -
+            vec2(0.047, 0.054), 0.0));
+          contactCardShadow = max(contactCardShadow, 1.0 - smoothstep(0.000, 0.021, cardEdge));
+        }`).join("\n");
+        shader.fragmentShader = shader.fragmentShader
+          .replace("#include <common>", "#include <common>\nuniform sampler2D breezeCounterFinish;\nuniform sampler2D breezeContactTimber;\nuniform float breezeContactTimberReady;")
+          .replace("#include <color_fragment>", `#include <color_fragment>
+            float contactU = dot(vBreezeWorld.xz, vec2(${tx}, -(${tz})));
+            float contactDepth = dot(vBreezeWorld.xz, vec2(${nx}, -(${nz})));
+            float contactY = vBreezeWorld.y;
+            float contactWear = 0.0, contactRelief = 0.0, contactPaint = 0.0;
+            if (contactDepth > -22.14 && contactDepth < -21.43 && contactY > 8.02 && contactY < 9.54 &&
+                contactU > ${left} - 0.14 && contactU < ${right} + 0.14) {
+              float fromSide = min(abs(contactU - ${left}), abs(contactU - ${right}));
+              float fromSill = min(abs(contactY - ${bottom}), abs(contactY - ${top}));
+              float edge = 1.0 - smoothstep(0.023, 0.16, min(fromSide, fromSill));
+              vec4 finish = texture2D(breezeCounterFinish, vec2(contactU, contactY) * vec2(2.0, 3.4));
+              float streak = smoothstep(0.58, 0.85, texture2D(breezeCounterFinish, vec2(contactU * 4.3, contactY * 0.64)).r);
+              float chip = smoothstep(0.57, 0.82, finish.r + 0.16 * edge) * (0.48 + 0.51 * edge);
+              contactPaint = smoothstep(0.0, 0.55, edge + fromSill * 0.16) * (1.0 - smoothstep(-21.67, -21.43, contactDepth));
+              contactWear = chip * contactPaint;
+              contactRelief = contactPaint * (0.40 * finish.b - 0.16 * chip);
+              diffuseColor.rgb *= 0.84 + 0.26 * finish.r - streak * 0.36 * contactPaint;
+              diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.126, 0.080, 0.049) * (0.65 + finish.g), contactWear * 0.72);
+            }
+            if (contactDepth > -21.94 && contactDepth < -21.43 && abs(contactY - 8.13) < 0.15 &&
+                contactU > ${left} - 0.18 && contactU < ${right} + 0.18) {
+              float acrossGrain = (contactDepth + 21.73) * 24.0 + (contactY - 8.13) * 26.0;
+              vec4 wornEdge = texture2D(breezeCounterFinish, vec2(contactU * 0.66, acrossGrain));
+              float grainWave = acrossGrain + 0.16 * sin(contactU * 3.3) + 0.072 * sin(contactU * 9.8);
+              float thinGrain = sin(grainWave * 6.3 + wornEdge.b * 1.9);
+              float pores = smoothstep(0.48, 0.81,
+                texture2D(breezeCounterFinish, vec2(contactU * 2.5, grainWave * 0.72)).a + thinGrain * 0.20);
+              float plankAcross = (contactDepth + 21.73) * (abs(vBreezeNormal.y) > 0.55 ? 1.55 : 0.21) +
+                (contactY - 8.13) * (abs(vBreezeNormal.y) > 0.55 ? 0.21 : 2.85);
+              float timberScan = texture2D(breezeContactTimber, vec2(contactU / 1.2, plankAcross)).r;
+              float fibres = (timberScan - 0.29) * breezeContactTimberReady;
+              float fibre = 0.71 + wornEdge.r * 0.57 + 0.065 * thinGrain - 0.18 * pores + fibres * 3.20;
+              float trimMask = 1.0 - smoothstep(0.11, 0.15, abs(contactY - 8.13));
+              float chippedEdge = smoothstep(0.57, 0.87, wornEdge.r + wornEdge.b * 0.16);
+              vec3 wornWood = vec3(0.139, 0.083, 0.045) * fibre;
+              wornWood *= mix(0.38, 1.0, smoothstep(7.99, 8.13, contactY));
+              diffuseColor.rgb = mix(diffuseColor.rgb, wornWood, trimMask * (0.57 + 0.23 * chippedEdge));
+              if (vBreezeNormal.y > 0.57 && contactDepth > -21.72 && contactDepth < -21.50) {
+                float contactCardShadow = 0.0;
+                ${cardShadows}
+                diffuseColor.rgb *= 1.0 - contactCardShadow * 0.42;
+              }
+              contactRelief += trimMask * (wornEdge.b * 0.58 + 0.068 * thinGrain - pores * 0.18 + fibres * 1.38);
+              contactPaint = max(contactPaint, trimMask * 0.48);
+              contactWear = max(contactWear, chippedEdge * trimMask * 0.65);
+            }
+            float apron = smoothstep(7.98, 8.02, contactY) * (1.0 - smoothstep(8.08, 8.12, contactY));
+            apron *= (1.0 - smoothstep(0.045, 0.12, abs(contactDepth + 21.49))) *
+              smoothstep(${left} - 0.16, ${left}, contactU) * (1.0 - smoothstep(${right}, ${right} + 0.16, contactU));
+            if (apron > 0.005) {
+              vec4 scuffs = texture2D(breezeCounterFinish, vec2(contactU * 1.46, contactY * 22.0));
+              float abrasion = smoothstep(0.54, 0.82, scuffs.r);
+              diffuseColor.rgb *= mix(1.0, 0.66 + 0.23 * scuffs.r + 0.48 * abrasion, apron);
+              contactRelief += apron * (0.54 * scuffs.b - 0.12 * abrasion);
+              contactPaint = max(contactPaint, apron * 0.68);
+              contactWear = max(contactWear, apron * abrasion);
+            }
+            float underLedge = (1.0 - smoothstep(0.015, 0.15, abs(contactY - 8.01))) *
+              smoothstep(${left} - 0.18, ${left}, contactU) * (1.0 - smoothstep(${right}, ${right} + 0.18, contactU)) *
+              smoothstep(-22.13, -22.03, contactDepth) * (1.0 - smoothstep(-21.62, -21.40, contactDepth));
+            float upperBalcony = smoothstep(10.18, 10.64, contactY) * (1.0 - smoothstep(11.78, 12.32, contactY));
+            upperBalcony *= smoothstep(-21.3, -18.3, contactU) * (1.0 - smoothstep(-12.4, -9.7, contactU));
+            upperBalcony *= smoothstep(-23.2, -22.5, contactDepth) * (1.0 - smoothstep(-20.5, -19.6, contactDepth));
+            float rearRail = (1.0 - smoothstep(0.016, 0.043, abs(contactY - 8.444))) *
+              (1.0 - smoothstep(0.017, 0.035, abs(contactDepth + 21.94))) *
+              smoothstep(${left} - 0.04, ${left} + 0.12, contactU) * (1.0 - smoothstep(${right} - 0.12, ${right} + 0.04, contactU));
+            float jambShade = exp(-min(abs(contactU - ${left}), abs(contactU - ${right})) * 13.0) *
+              smoothstep(8.11, 8.29, contactY) * (1.0 - smoothstep(9.28, 9.46, contactY)) *
+              smoothstep(-22.14, -22.03, contactDepth) * (1.0 - smoothstep(-21.74, -21.54, contactDepth));
+            vec4 leaks = texture2D(breezeCounterFinish, vec2(contactU * 3.2 + 0.41, contactY * 0.36));
+            float tightLip = underLedge * (0.62 + 0.38 * leaks.r);
+            float lowRail = 1.0 - smoothstep(7.69, 8.04, contactY);
+            float deposit = lowRail * smoothstep(0.49, 0.72, leaks.r) * (0.27 + 0.73 * leaks.b);
+            diffuseColor.rgb *= 1.0 - underLedge * deposit * 0.24;
+            diffuseColor.rgb *= (1.0 - tightLip * 0.76) * (1.0 - 0.55 * upperBalcony) *
+              (1.0 - 0.45 * rearRail) * (1.0 - 0.43 * jambShade);`)
+          .replace("#include <normal_fragment_begin>", `roughnessFactor = mix(roughnessFactor,
+            0.37 + 0.45 * contactWear, contactPaint * 0.82);\n#include <normal_fragment_begin>`)
+          .replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>
+            normal = normalize(normal - vec3(dFdx(contactRelief), dFdy(contactRelief), 0.0) * 0.76);`);
+      }
+    }
+    if (standingWater.test(source)) {
+      this.worldVaryings(shader);
+      shader.fragmentShader = shader.fragmentShader
+        .replace("#include <common>", `#include <common>\n${roadReflectionCode()}`)
+        .replace("#include <color_fragment>", `#include <color_fragment>
+          float waterRipple = 0.5 + 0.18 * sin(dot(vBreezeWorld.xz, vec2(7.23, -5.43))) *
+            sin(dot(vBreezeWorld.xz, vec2(4.76, 8.25)));
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.028, 0.023, 0.019), 0.93);`)
+        .replace("#include <normal_fragment_begin>", `
+          roughnessFactor = 0.056 + waterRipple * 0.027;
+          metalnessFactor = 0.16;
+          #include <normal_fragment_begin>`)
+        .replace("#include <lights_fragment_end>", `#include <lights_fragment_end>
+          reflectedLight.indirectDiffuse *= 0.23;
+          reflectedLight.indirectSpecular *= 1.53;
+          reflectedLight.indirectSpecular += breezeStreetReflection(vBreezeWorld, 1.0, waterRipple)
+            + 0.36 * breezeWaterWallBounce(vBreezeWorld, waterRipple);`);
+    }
+    if (standingWater.test(source)) this.reflection?.patch(shader, "1.0", "waterRipple");
     // Weathered sign paint (sign-wear.ts): the navigation board's panels and lettering.
     const wear = m.userData.breezeSignWear as "paint" | "ink" | undefined;
     if (wear) {
@@ -439,6 +691,7 @@ metalnessFactor *= 1.0 - breezePaint * (1.0 - breezeShutter);`);
     this.textures.forEach(t => t.dispose());
     this.probeEnvs.forEach(p => p.env.dispose());
     this.surfaces?.dispose();
+    this.reflection?.dispose();
   }
 }
 

@@ -180,6 +180,15 @@ float breezeZoneGain(vec3 p) {
   return exp(g);
 }
 vec3 breezeCrush(vec3 lm);
+// Material pass (28 Nov): the bake has no light direction, so surface relief (the procedural bump) is invisible under
+// it. Each surface takes a plausible overhead key, grazing it from above, and the bumped normal scales the baked light
+// against the flat one: flat surfaces stay at exactly 1 (no mean change), pores and cracks read.
+float breezeRelief(vec3 bumped, vec3 flatN) {
+  vec3 up = normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
+  vec3 key = normalize(flatN * 0.45 + up * 0.89);
+  float flat0 = dot(flatN, key); // soffits and ceilings face away from the key: left as baked
+  return flat0 > 0.3 ? clamp(dot(bumped, key) / flat0, 0.72, 1.3) : 1.0;
+}
 /** A decoded bake texel as the wall shows it: contrast curve, zone gain and night floor (used by patches too). */
 vec3 breezeLit(vec3 lm) { return breezeCrush(lm) + ${nightFloor}; }
 vec3 breezeCrush(vec3 lm) {
@@ -190,15 +199,28 @@ vec3 breezeCrush(vec3 lm) {
   // The team mural wall keeps its baked light as painted (the rescue's curve and the plaza gain washed the mural out).
   vec3 p = vBreezeLmP;
   float mural = smoothstep(14.6, 14.95, p.x) * smoothstep(-36.4, -35.7, p.z) * (1.0 - smoothstep(-27.2, -26.5, p.z)) * (1.0 - smoothstep(11.3, 11.8, p.y));
+  float teamStorey = smoothstep(12.65, 15.05, p.x) *
+    smoothstep(-41.2, -38.8, p.z) * (1.0 - smoothstep(-24.5, -22.8, p.z)) *
+    smoothstep(10.91, 12.12, p.y);
+  float upperEvents = (1.0 - smoothstep(-15.10, -12.8, p.x)) *
+    smoothstep(-37.8, -35.6, p.z) * (1.0 - smoothstep(-25.2, -23.8, p.z)) *
+    smoothstep(10.28, 11.25, p.y);
+  vec2 booth = p.xz - vec2(16.69, -18.71);
+  vec2 contact = vec2(dot(booth, vec2(0.3361, 0.9418)), dot(booth, vec2(-0.9418, 0.3361)));
+  float upperContact = (1.0 - smoothstep(1.5, 3.6, abs(contact.y))) *
+    smoothstep(-5.7, -4.1, contact.x) * (1.0 - smoothstep(2.0, 3.3, contact.x)) *
+    smoothstep(10.14, 10.95, p.y) * (1.0 - smoothstep(13.6, 15.1, p.y));
+  lit *= mix(vec3(1.0), vec3(0.64, 0.51, 0.41), upperContact * 0.86);
+  lit *= (1.0 - teamStorey * 0.66) * (1.0 - upperEvents * 0.56);
   return mix(lit, raw, mural);
 }
 ` + shader.fragmentShader;
           }
           shader.fragmentShader = shader.fragmentShader.replace("#include <lights_fragment_maps>",
-            specularOnlyEnvironment(THREE.ShaderChunk.lights_fragment_maps.replace(from, `vec3 lightMapIrradiance = (${lit}${floor}) * lightMapIntensity;`)));
+            specularOnlyEnvironment(THREE.ShaderChunk.lights_fragment_maps.replace(from, `vec3 lightMapIrradiance = (${lit}${floor}) * lightMapIntensity${signInk ? "" : " * breezeRelief(normal, nonPerturbedNormal)"};`)));
           fidelity?.patch(shader, m);
         };
-        m.customProgramCacheKey = () => `breeze-${baseline ? "hdr" : "rgbm-" + bake.range}-v6-z${zoneLight.lane}-${zoneLight.events}-${zoneLight.stay}-${zoneLight.plaza}${signInk ? "-sign-ink" : ""}${scale !== 1 ? "-light" + scale : ""}${fidelity ? "-" + fidelity.key(m) : ""}`;
+        m.customProgramCacheKey = () => `breeze-${baseline ? "hdr" : "rgbm-" + bake.range}-v7-z${zoneLight.lane}-${zoneLight.events}-${zoneLight.stay}-${zoneLight.plaza}${signInk ? "-sign-ink" : ""}${scale !== 1 ? "-light" + scale : ""}${fidelity ? "-" + fidelity.key(m) : ""}`;
         m.needsUpdate = true;
       };
       // The sign-wash lamps above the shops are off; the shop tubes and street lights stay on.

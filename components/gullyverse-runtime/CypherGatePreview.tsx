@@ -20,7 +20,7 @@ import { CypherContactDialog, type ContactPlacement } from "./CypherContactDialo
 import { CypherEventsDialog } from "./CypherEventsDialog";
 import { eventsPerPage, isEventPosterSlot } from "./event-poster-wall";
 import { fixtureEvents } from "./event-wall-art";
-import { isReplacedByZones, mountZoneDressing, type PosterTarget, type ZoneState } from "./zone-dressing";
+import { isAccommodationGroundGasket, isReplacedByZones, mountZoneDressing, type PosterTarget, type ZoneState } from "./zone-dressing";
 import { contactClerk, contactSitters } from "./contact-booth";
 import { accommodation } from "@/lib/accommodation";
 import type { CypherCatalog, CypherEvent } from "../../lib/events/cypher-catalog";
@@ -90,7 +90,7 @@ const finishEnabled = () => typeof window === "undefined" ||
 /** Interactive parts the chunk merging must keep as separate objects (baked-assets.ts). */
 const chunkLayout: ChunkLayout = {
   keep: (mesh: Mesh) => isAftermoviePanel(mesh) || isAccommodationArtwork(mesh) || isAccommodationOverlay(mesh) || isEventPosterSlot(mesh) ||
-    isReplacedByZones(mesh),
+    isReplacedByZones(mesh) || isAccommodationGroundGasket(mesh),
   excludeMaterial: isAccommodationHousePlaster,
   // Phase 2: the DJ table read as a floating prop; grounded PA stacks, a drum and crates replace it (courtyard-dressing.ts).
   prune: (mesh: Mesh) => /DJ table|DJ tabletop|Turntable platter/.test(String(mesh.userData.runtimeOriginalSource ?? mesh.name)),
@@ -232,7 +232,7 @@ function GateScene({ runtime, curtain, reportZone, form, reportContact, panel, e
       }
       const south = loaded["market-south"], north = loaded["market-north"];
       if ((name === "market-south" || name === "market-north") && south && north && !lamps.current) {
-        lamps.current = mountMarketLamps([south.scene, north.scene]);
+        lamps.current = mountMarketLamps([south.scene, north.scene], fidelity.pools);
       }
       if (name === "cypher-plaza") {
         // Cables, truss, lamps, windows, props, wall decals and haze (Phase 2); added before the readiness gate compiles.
@@ -343,13 +343,13 @@ function GateScene({ runtime, curtain, reportZone, form, reportContact, panel, e
   }, [screenPanels, film]);
   useEffect(() => {
     if (!plazaScene) return;
-    const mounted = mountTeamCarousel(plazaScene);
+    const mounted = mountTeamCarousel(plazaScene, fidelity.surfaces);
     carousel.current = mounted;
     return () => {
       mounted?.dispose();
       carousel.current = null;
     };
-  }, [plazaScene]);
+  }, [plazaScene, fidelity]);
   useEffect(() => {
     const mounted = carousel.current;
     if (!mounted || mounted.index === teamRequest.index) {
@@ -466,6 +466,7 @@ function GateScene({ runtime, curtain, reportZone, form, reportContact, panel, e
     if (assets) fidelity.updateEnvironment(scene, camera);
     look.update(map, delta, runtime.reduced);
     crowd.current?.update(camera);
+    if (assets && phase === "local" && !map && runtime.revealOpacity < 0.05) fidelity.reflection?.update(gl, scene, camera);
     if (curtain.current) curtain.current.style.opacity = String(runtime.revealOpacity);
     const current = zoneAt(runtime.pose.z);
     if (current !== zone.current) {
@@ -558,8 +559,8 @@ function AccommodationStatus({ open = accommodation.isAccommodationOpen }: { ope
   </section>;
 }
 
-function GateWalk({ start, team, canSendContact, catalog: served, live }:
-  { start: Start; team?: string; canSendContact: boolean; catalog: CypherCatalog | null; live: boolean }) {
+function GateWalk({ start, team, initialEvent, canSendContact, catalog: served, live }:
+  { start: Start; team?: string; initialEvent?: string; canSendContact: boolean; catalog: CypherCatalog | null; live: boolean }) {
   const curtain = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLDivElement>(null);
   const form = useRef<HTMLDivElement>(null);
@@ -602,6 +603,7 @@ function GateWalk({ start, team, canSendContact, catalog: served, live }:
   const catalog = preview.catalog ?? served;
   const [page, setPage] = useState(0);
   const [eventId, chooseEvent] = useState<string | null>(null);
+  const deepLinkOpened = useRef(false);
   const pages = Math.ceil((catalog?.data?.length ?? 0) / eventsPerPage);
   const eventPage = useMemo(() => catalog === null ? null :
     catalog.data?.slice(page * eventsPerPage, (page + 1) * eventsPerPage) ?? [], [catalog, page]);
@@ -684,6 +686,13 @@ function GateWalk({ start, team, canSendContact, catalog: served, live }:
       chooseEvent(null);
     }
   }, [state, runtime, stopAftermovie]);
+  useEffect(() => {
+    if (!initialEvent || deepLinkOpened.current || wallUI !== "events" || !catalog?.available) return;
+    deepLinkOpened.current = true;
+    const event = catalog.data.find(item => item.id === initialEvent);
+    openWall("events");
+    if (event) chooseWallEvent(event.id);
+  }, [initialEvent, wallUI, catalog, openWall, chooseWallEvent]);
   const travel = useCallback((stop: CypherStart) => {
     travelled.current = true;
     restoreContactFocus.current = stop === "contact";
@@ -823,8 +832,8 @@ function GateWalk({ start, team, canSendContact, catalog: served, live }:
   </>;
 }
 
-export default function CypherGatePreview({ start = "market", team, canSendContact = false, catalog = null, live = false }:
-  { start?: Start; team?: string; canSendContact?: boolean; catalog?: CypherCatalog | null; live?: boolean }) {
+export default function CypherGatePreview({ start = "market", team, initialEvent, canSendContact = false, catalog = null, live = false }:
+  { start?: Start; team?: string; initialEvent?: string; canSendContact?: boolean; catalog?: CypherCatalog | null; live?: boolean }) {
   const [status, setStatus] = useState<"checking" | "ready" | "unavailable">("checking");
   useEffect(() => {
     try {
@@ -838,7 +847,7 @@ export default function CypherGatePreview({ start = "market", team, canSendConta
   return <div className="native-journey">
     <header className="native-header"><Link href="/">BREEZE <span>2027</span></Link></header>
     {status === "ready" && <CanvasBoundary onFailure={() => setStatus("unavailable")}>
-      <GateWalk start={start} team={team} canSendContact={canSendContact} catalog={catalog} live={live} />
+      <GateWalk start={start} team={team} initialEvent={initialEvent} canSendContact={canSendContact} catalog={catalog} live={live} />
     </CanvasBoundary>}
     {status === "unavailable" && <div className="native-loading" role="status">
       <p>3D is unavailable in this browser.</p>

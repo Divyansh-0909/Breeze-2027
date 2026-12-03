@@ -4,6 +4,7 @@ import { Card } from "@/components/ui/card";
 import { Button } from "../ui/button";
 import Image from "next/image";
 import { Badge } from "@/components/ui/badge";
+import { eventPoster } from "@/lib/events/poster-art";
 
 interface EventItem {
   id: string;
@@ -13,7 +14,7 @@ interface EventItem {
   event_org: string;
   event_date: string;
   event_venue: string;
-  image_url: string;
+  image_url: string | null;
   registration_open?: boolean;
   event_end_date?: string | null;
   event_pair_price?: number | null;
@@ -34,11 +35,7 @@ const BasicCards = ({ event }: { event: EventItem[] }) => {
             <div>
               <div className="relative w-full aspect-[3/4] rounded-t-lg overflow-hidden">
                 <Image
-                  src={
-                    item.image_url.startsWith("http")
-                      ? item.image_url
-                      : `https://media.breezesnu.com/${item.image_url}`
-                  }
+                  src={eventPoster(item)}
                   alt={`${item.event_name} poster`}
                   fill
                   className="object-cover transition-transform duration-300 group-hover:scale-105"
