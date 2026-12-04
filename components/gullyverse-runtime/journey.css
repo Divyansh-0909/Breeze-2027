@@ -1,9 +1,29 @@
+@font-face {
+  font-family: "Gully Khand";
+  src: url("/fonts/gully-signage/Khand.woff2") format("woff2");
+  font-weight: 600;
+  font-display: swap;
+}
+
 html,body,#root{margin:0;width:100%;height:100%;background:#010303}
 .native-journey{position:fixed;inset:0;overflow:hidden;color:#f3efe4;font:14px Arial,sans-serif;background:#010303;
-  /* HUD tokens: open-world HUD conventions; keys follow shadcn's base Kbd (dark mode: muted / muted-foreground). */
   --hud-font:ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;--hud-text:#eceae5;--hud-dim:rgba(236,238,240,.62);
   --key-bg:rgba(38,38,38,.92);--key-fg:#a1a1a1;--key-fg-strong:#f5f5f5;--hud-shadow:0 1px 3px #000,0 0 12px rgba(0,0,0,.55);
   --hud-here:#4fd1a5;--ease-out:cubic-bezier(.2,.8,.2,1);}
+.gully-journey {
+  --hud-heading: "Gully Khand", "Arial Narrow", var(--hud-font);
+  --hud-code: ui-monospace, "Cascadia Mono", Consolas, monospace;
+  --hud-coral: #ff7471;
+  --hud-mint: #88f5df;
+  --hud-ink: #101a1e;
+  --brand-top: 16px;
+  --brand-height: 46px;
+  --brand-width: 166px;
+  --key-bg: #111d22ed;
+  --key-fg: #a8c6c8;
+  --key-fg-strong: #d9fff7;
+  --hud-here: var(--hud-mint);
+}
 .native-journey *{box-sizing:border-box}.native-journey button,.native-journey a,.native-journey summary{touch-action:manipulation}.native-journey button{font:500 14px/1.2 var(--hud-font);cursor:pointer;background:#262626;color:#f5f5f5;border:0;border-radius:6px;padding:9px 15px;min-height:40px;transition:background-color .15s,transform .15s var(--ease-out)}.native-journey button:hover{background:#333}.native-journey button:active{transform:scale(.97)}.native-journey button:disabled{opacity:.45;cursor:default}.native-journey :focus-visible{outline:3px solid #eac853;outline-offset:3px}
 .native-canvas,.native-curtain{position:absolute;inset:0}.native-canvas canvas{display:block;touch-action:none}.native-curtain{background:#010303;pointer-events:none;z-index:2}
 .native-header{position:absolute;z-index:4;top:16px;left:20px;right:20px;display:flex;align-items:center;justify-content:space-between;pointer-events:none;text-shadow:0 1px 3px #000}.native-header a{pointer-events:auto;color:inherit;text-decoration:none;font-weight:700;font-size:20px;letter-spacing:2px}.native-header a span{font-size:13px;color:#d7c9a5}
@@ -147,10 +167,6 @@ html,body,#root{margin:0;width:100%;height:100%;background:#010303}
   .cypher-map-header h2 { font-size: 16px; }
 }
 
-/* HUD (26 Nov 2026, rev 2)
-   Open-world game HUD conventions: text sits on the scene with a soft shadow instead of in boxes; places are
-   revealed once with a large spaced title; prompts are a key plus an action; menus are a dark band along the
-   bottom with a key-hint bar. Keys use shadcn's base Kbd (flat muted fill, muted text) at the earlier sizes. */
 .native-journey kbd, .hud-tap {
   display: inline-flex; align-items: center; justify-content: center; gap: 4px; box-sizing: border-box;
   min-width: 30px; height: 30px; padding: 0 8px; border: 0; border-radius: 6px;
@@ -158,31 +174,37 @@ html,body,#root{margin:0;width:100%;height:100%;background:#010303}
   text-transform: none; text-shadow: none; box-shadow: none; user-select: none;
 }
 .gully-keys { display: inline-flex; gap: 4px; }
+.gully-journey kbd {
+  border: 1px solid #80cfc34a;
+  border-radius: 2px;
+  font-family: var(--hud-code);
+}
 .hud-label, .hud-legend li > span:last-child, .native-journey .gully-controls button > span:last-child {
-  color: var(--hud-text); font: 500 13px/1.2 var(--hud-font); letter-spacing: .3em; text-transform: uppercase; text-shadow: var(--hud-shadow);
+  color: var(--hud-text); font: 600 13px/1.2 var(--hud-code, var(--hud-font)); letter-spacing: .08em; text-transform: uppercase; text-shadow: var(--hud-shadow);
 }
-
-/* Place name, top left: plain spaced text under the wordmark; a quiet line while the far end streams in. */
-.gully-location { position: absolute; z-index: 4; top: 54px; left: 20px; margin: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; pointer-events: none; }
-.hud-place { color: var(--hud-text); font: 600 12px/1.2 var(--hud-font); letter-spacing: .22em; text-transform: uppercase; text-shadow: var(--hud-shadow); }
-@keyframes hud-spin { to { transform: rotate(360deg); } }
-
-/* First visit to a place: a large spaced title between two fading rules, then it leaves. */
-.hud-discovery { position: absolute; z-index: 4; top: 16vh; left: 0; right: 0; display: flex; justify-content: center; pointer-events: none; }
-.hud-discovery-sign { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 0 24px; text-align: center; animation: hud-discover 3.6s var(--ease-out) both; }
-.hud-discovery-sign strong {
-  display: flex; align-items: center; gap: 22px; color: #fff; font: 600 clamp(22px, 2.6vw, 32px)/1.1 var(--hud-font);
-  letter-spacing: .32em; text-transform: uppercase; text-shadow: 0 2px 4px #000, 0 0 24px rgba(0, 0, 0, .7); padding-left: .32em;
+.gully-journey .native-header { top: var(--brand-top); }
+.gully-brand {
+  display: block;
+  width: var(--brand-width);
+  overflow: clip;
 }
-.hud-discovery-sign strong::before, .hud-discovery-sign strong::after { content: ""; width: clamp(28px, 6vw, 90px); height: 1px; }
-.hud-discovery-sign strong::before { background: linear-gradient(to right, transparent, rgba(255, 255, 255, .8)); }
-.hud-discovery-sign strong::after { background: linear-gradient(to left, transparent, rgba(255, 255, 255, .8)); }
-.hud-discovery-sign span { color: var(--hud-dim); font: 500 12px/1.4 var(--hud-font); letter-spacing: .2em; text-transform: uppercase; text-shadow: var(--hud-shadow); }
-@keyframes hud-discover {
-  0% { opacity: 0; transform: translateY(8px); letter-spacing: .5em; }
-  12% { opacity: 1; transform: none; }
-  82% { opacity: 1; transform: none; }
-  100% { opacity: 0; }
+.gully-brand img {
+  display: block;
+  width: 100%;
+  height: var(--brand-height);
+  /* Align the visible artwork with the location text, accounting for the transparent left margin. */
+  margin-inline-start: -10%;
+  object-fit: cover;
+  object-position: center 56%;
+  filter: drop-shadow(0 1px 3px #000a);
+}
+.gully-location {
+  position: absolute; z-index: 4; top: calc(var(--brand-top) + var(--brand-height) + 6px); left: 20px; margin: 0;
+  color: var(--hud-mint); font: 600 11px/1.2 var(--hud-code); letter-spacing: .08em; text-transform: uppercase;
+  text-shadow: var(--hud-shadow); pointer-events: none;
+}
+@media (min-height: 520px) {
+  .gully-journey .cypher-map-header { top: max(calc(var(--brand-top) + var(--brand-height) + 10px), env(safe-area-inset-top) + 44px); }
 }
 
 /* The controls layer covers the view; only its pieces take input. */
@@ -193,7 +215,7 @@ html,body,#root{margin:0;width:100%;height:100%;background:#010303}
   background: none; border: 0; border-radius: 6px; color: inherit; text-align: left;
 }
 .native-journey .gully-controls button:hover { background: none; }
-.native-journey .gully-controls button:hover kbd, .native-journey .gully-controls button:focus-visible kbd { background: #f5f5f3; color: #16181a; }
+.native-journey .gully-controls button:hover kbd, .native-journey .gully-controls button:focus-visible kbd { background: var(--hud-mint); color: var(--hud-ink); }
 .native-journey .gully-controls button:active kbd { transform: scale(.94); }
 .native-journey .gully-controls button kbd { transition: background-color .15s, color .15s, transform .15s var(--ease-out); }
 
@@ -201,27 +223,72 @@ html,body,#root{margin:0;width:100%;height:100%;background:#010303}
 .hud-legend { position: absolute; left: 20px; bottom: 22px; margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 9px; }
 .hud-legend li { display: flex; align-items: center; gap: 12px; }
 .native-journey kbd.hud-key-wide { min-width: 52px; }
-.hud-glyph { width: 30px; height: 30px; padding: 5px; border-radius: 6px; background: var(--key-bg); color: var(--key-fg); }
+.hud-glyph { width: 30px; height: 30px; padding: 5px; border: 1px solid #80cfc34a; border-radius: 2px; background: var(--key-bg); color: var(--key-fg); }
 .native-journey .gully-controls .hud-legend .hud-text-button > span:last-child,
 .native-journey .gully-controls .hud-legend-folded > span:last-child { color: var(--hud-dim); }
 .native-journey .gully-controls .hud-legend-folded { position: absolute; left: 20px; bottom: 22px; }
 
 /* System keys, top right: map and sound. */
-.hud-system { position: absolute; top: 14px; right: 20px; display: flex; gap: 22px; }
+.hud-system {
+  position: absolute; top: 16px; right: 20px; display: flex; gap: 14px;
+}
+.native-journey .gully-controls .hud-system button { border-radius: 0; }
 .native-journey .gully-controls button[aria-pressed="false"] > span:last-child { color: var(--hud-dim); }
 
-/* Context prompt: key plus action, centred low on a soft shadow pool rather than a box. */
-.native-journey .gully-controls .hud-prompt {
-  position: absolute; left: 50%; bottom: max(96px, 14vh); translate: -50% 0; gap: 14px; padding: 14px 28px;
-  border-radius: 999px; background: radial-gradient(closest-side, rgba(0, 0, 0, .55), transparent);
-  animation: hud-prompt-in .22s var(--ease-out) both;
+/* The anchor stays on the geometry. Near an edge only the card shifts, and its leader still meets the anchor. */
+.gully-controls .hud-anchor {
+  --card-width: min(var(--card-max, 184px), calc(100vw - 24px));
+  --card-start: clamp(calc(12px - var(--anchor-x)), 27px, calc(100vw - 12px - var(--card-width) - var(--anchor-x)));
+  --leader-end: clamp(calc(var(--card-start) + 1px), 0px, calc(var(--card-start) + var(--card-width) - 1px));
+  --leader-rise: 21px;
+  position: absolute; top: 0; left: 0; pointer-events: none;
+  transform: translate3d(var(--anchor-x), var(--anchor-y), 0);
 }
-.native-journey .gully-controls .hud-prompt kbd, .native-journey .gully-controls .hud-prompt .hud-tap { min-width: 34px; height: 34px; background: #f5f5f3; color: #16181a; font-weight: 600; }
-.native-journey .gully-controls .hud-prompt:hover kbd { background: #fff; }
-.hud-prompt-text { display: flex; flex-direction: column; gap: 4px; }
-.hud-prompt-text strong { color: #fff; font: 600 14px/1.2 var(--hud-font); letter-spacing: .22em; text-transform: uppercase; text-shadow: var(--hud-shadow); white-space: nowrap; }
-.hud-prompt-text span { color: var(--hud-dim); font: 500 11px/1.2 var(--hud-font); letter-spacing: .18em; text-transform: uppercase; text-shadow: var(--hud-shadow); }
-@keyframes hud-prompt-in { from { opacity: 0; transform: translateY(6px); } }
+.hud-anchor[data-interaction="accommodation"] { --card-max: 208px; }
+.hud-anchor-mark {
+  position: absolute; left: -5px; top: -5px; width: 10px; height: 10px;
+  border: 1px solid var(--hud-mint); background: var(--hud-ink);
+  box-shadow: 0 0 0 2px #101a1ebf; transform: rotate(45deg);
+}
+.hud-anchor-mark::after { content: ""; position: absolute; inset: 2px; background: var(--hud-mint); }
+.hud-anchor-leader::before, .hud-anchor-leader::after {
+  content: ""; position: absolute; background: var(--hud-mint); box-shadow: 0 0 2px #101a1e;
+}
+.hud-anchor-leader::before { left: 0; bottom: 6px; width: 1px; height: calc(var(--leader-rise) - 5px); }
+.hud-anchor-leader::after {
+  left: min(0px, var(--leader-end)); bottom: var(--leader-rise); height: 1px;
+  width: max(var(--leader-end), calc(0px - var(--leader-end)));
+}
+.native-journey .gully-controls .hud-prompt {
+  position: absolute; left: var(--card-start); bottom: var(--leader-rise); isolation: isolate;
+  width: var(--card-width); min-height: 48px; gap: 8px; padding: 6px 10px;
+  color: var(--hud-text); border-radius: 0; pointer-events: auto;
+}
+.hud-prompt::before, .hud-prompt::after { content: ""; position: absolute; inset: 0; z-index: -1; }
+.hud-prompt::before {
+  background: #161d226b;
+  clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 0 100%);
+}
+.hud-prompt::after {
+  background: linear-gradient(140deg, #ff9a91cc, #e6d9c7b3 42%, #88f5dfdb);
+  clip-path: polygon(evenodd, 0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 0 100%, 0 0,
+    1px 1px, 1px calc(100% - 1px), calc(100% - 1px) calc(100% - 1px), calc(100% - 1px) 10.5px,
+    calc(100% - 10.5px) 1px, 1px 1px);
+}
+.hud-prompt:is(:hover, :focus-visible)::before { background: #102127d9; }
+.hud-prompt:is(:hover, :focus-visible)::after { background: var(--hud-mint); }
+.native-journey .gully-controls .hud-prompt:active { transform: none; }
+.native-journey .gully-controls .hud-prompt :is(kbd, .hud-tap) {
+  flex: none; min-width: 26px; height: 26px; padding: 0 5px; border: 1px solid #88f5dfbb; border-radius: 1px;
+  background: #14272be8; color: #c6fff5; font: 600 12px/1 var(--hud-code); text-transform: uppercase; text-shadow: none;
+}
+.hud-prompt-label {
+  color: #fff7ef; font: 600 17px/1 var(--hud-heading); letter-spacing: .025em;
+  text-transform: uppercase; text-shadow: 0 1px 3px #101a1e, 0 0 8px #101a1ebf;
+}
+.hud-anchor[data-below] .hud-anchor-leader::before { top: 6px; bottom: auto; }
+.hud-anchor[data-below] .hud-anchor-leader::after,
+.native-journey .gully-controls .hud-anchor[data-below] .hud-prompt { top: var(--leader-rise); bottom: auto; }
 .gully-controls .cypher-aftermovie-error {
   position: absolute; left: 50%; bottom: max(40px, 7vh); translate: -50% 0; margin: 0; max-width: min(440px, 90vw);
   color: var(--hud-text); font-size: 13px; text-align: center; text-shadow: var(--hud-shadow);
@@ -230,8 +297,8 @@ html,body,#root{margin:0;width:100%;height:100%;background:#010303}
 
 /* Touch pad, bottom right on phones: key style. */
 .native-touch.gully-touch { position: absolute; z-index: 4; right: 16px; bottom: max(20px, env(safe-area-inset-bottom)); }
-.native-journey .native-touch.gully-touch button { background: var(--key-bg); color: var(--key-fg-strong); border: 0; border-radius: 9px; }
-.native-journey .native-touch.gully-touch button:active { background: #f5f5f3; color: #16181a; transform: scale(.94); }
+.native-journey .native-touch.gully-touch button { background: var(--key-bg); color: var(--key-fg-strong); border: 1px solid #80cfc36b; border-radius: 2px; }
+.native-journey .native-touch.gully-touch button:active { background: var(--hud-mint); color: var(--hud-ink); transform: scale(.94); }
 @media (max-width: 699px), (pointer: coarse) {
   .native-touch.gully-touch { display: flex !important; flex-direction: column; align-items: center; gap: 6px; }
   .native-touch.gully-touch > div { display: flex; gap: 6px; }
@@ -247,7 +314,7 @@ html,body,#root{margin:0;width:100%;height:100%;background:#010303}
 .native-loading.hud-loading .hud-loading-bar p { display: flex; justify-content: space-between; gap: 12px; margin: 0 0 10px; color: var(--hud-dim); font: 500 12px/1.2 var(--hud-font); letter-spacing: .22em; text-transform: uppercase; }
 .native-loading.hud-loading .hud-loading-bar p span:last-child { color: var(--hud-text); letter-spacing: .08em; font-variant-numeric: tabular-nums; }
 .hud-meter { display: block; height: 4px; border-radius: 2px; background: rgba(255, 255, 255, .12); overflow: hidden; }
-.hud-meter span { display: block; height: 100%; background: #f5f5f3; transform-origin: left; transition: transform .4s var(--ease-out); }
+.hud-meter span { display: block; height: 100%; background: var(--hud-coral, #f5f5f3); transform-origin: left; transition: transform .4s var(--ease-out); }
 .native-loading.hud-loading .hud-loading-message { margin: 0; color: var(--hud-text); font: 500 13px/1.4 var(--hud-font); letter-spacing: .2em; text-transform: uppercase; }
 .hud-loading-links { display: flex; flex-wrap: wrap; justify-content: center; gap: 20px; }
 .hud-loading-links a { color: var(--hud-text); font: 500 12px/1.2 var(--hud-font); letter-spacing: .22em; text-transform: uppercase; }
@@ -260,7 +327,7 @@ html,body,#root{margin:0;width:100%;height:100%;background:#010303}
   color: var(--hud-text); text-shadow: 0 1px 3px #000; animation: hud-panel-in .26s var(--ease-out) both;
 }
 @keyframes hud-panel-in { from { opacity: 0; transform: translateY(10px); } }
-.hud-panel h2 { margin: 0; color: #fff; font: 600 18px/1.25 var(--hud-font); letter-spacing: .24em; text-transform: uppercase; }
+.hud-panel h2 { margin: 0; color: var(--hud-mint, #fff); font: 600 23px/1.1 var(--hud-heading, var(--hud-font)); letter-spacing: .09em; text-transform: uppercase; }
 .hud-panel p { margin: 0; }
 .native-journey .hud-panel .hud-text-button {
   display: inline-flex; align-items: center; gap: 10px; min-height: 34px; padding: 0; background: none; border-radius: 6px; color: var(--hud-text);
@@ -282,7 +349,7 @@ html,body,#root{margin:0;width:100%;height:100%;background:#010303}
 .native-journey .hud-panel .hud-step:active { transform: scale(.94); }
 .hud-pips { display: flex; gap: 4px; margin: 0; padding: 0; list-style: none; }
 .hud-pips li { width: 18px; height: 2px; background: rgba(255, 255, 255, .25); transition: background-color .2s; }
-.hud-pips li[data-current] { background: #fff; }
+.hud-pips li[data-current] { background: var(--hud-coral, #fff); }
 .cypher-team-retry { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 10px; }
 
 /* Events wall. */
@@ -293,7 +360,7 @@ html,body,#root{margin:0;width:100%;height:100%;background:#010303}
   width: 100%; min-height: 36px; padding: 6px 10px; background: none; border-radius: 4px; color: var(--hud-text); text-align: left; overflow-wrap: anywhere;
   font: 500 14px/1.3 var(--hud-font); border-left: 2px solid rgba(255, 255, 255, .2);
 }
-.native-journey .cypher-event-links button:hover, .native-journey .cypher-event-links button:focus-visible { background: rgba(255, 255, 255, .1); border-left-color: #fff; }
+.native-journey .cypher-event-links button:hover, .native-journey .cypher-event-links button:focus-visible { background: #ff74711f; border-left-color: var(--hud-coral, #fff); }
 .cypher-events-dialog p { margin: 8px 0; color: var(--hud-dim); font-size: 14px; line-height: 1.6; }
 .cypher-event-description { white-space: pre-wrap; overflow-wrap: anywhere; color: var(--hud-text) !important; }
 .cypher-events-dialog a { color: #fff; font: 500 12px/1.2 var(--hud-font); letter-spacing: .22em; text-transform: uppercase; }
@@ -304,7 +371,7 @@ html,body,#root{margin:0;width:100%;height:100%;background:#010303}
 
 /* Contact window: a dark in-game form set into the window; shadcn-style fields, keys for actions. */
 .native-journey .native-form .contact-enquiry-form {
-  line-height: 1.2; background: rgba(12, 12, 12, .9); color: var(--hud-text); border: 0; border-top: 2px solid rgba(255, 255, 255, .85); border-radius: 0;
+  line-height: 1.2; background: rgba(12, 12, 12, .9); color: var(--hud-text); border: 0; border-top: 2px solid var(--hud-coral, #ffffffd9); border-radius: 0;
 }
 .native-journey .native-form .form-heading strong { color: #fff; font: 600 14px/1.2 var(--hud-font); letter-spacing: .24em; text-transform: uppercase; }
 .native-journey .native-form label { color: var(--hud-dim); font-family: var(--hud-font); font-weight: 500; letter-spacing: .14em; text-transform: uppercase; line-height: 1.1; }
@@ -325,37 +392,34 @@ html,body,#root{margin:0;width:100%;height:100%;background:#010303}
 .native-journey .native-form .form-status[data-state=success] { color: var(--hud-here); }
 
 /* Map: place names as key chips with the earlier spaced capitals; you-are-here keeps its teal. */
-.cypher-map-header p { color: var(--hud-dim); font: 500 12px/1.2 var(--hud-font); letter-spacing: .32em; text-transform: uppercase; }
+.cypher-map-header p { color: var(--hud-coral); font: 600 12px/1.2 var(--hud-code); letter-spacing: .12em; text-transform: uppercase; }
 .cypher-map-header h2 { font: 600 clamp(16px, 1.8vw, 22px)/1.2 var(--hud-font); letter-spacing: .24em; text-transform: uppercase; }
 .native-journey .cypher-map .cypher-map-stop, .cypher-map-here {
-  border: 0; border-radius: 6px; background: var(--key-bg); color: var(--key-fg-strong);
-  font: 500 12px/1 var(--hud-font); letter-spacing: .2em; text-transform: uppercase; box-shadow: 0 2px 12px rgba(0, 0, 0, .55);
+  border: 0; border-left: 2px solid var(--hud-coral); border-radius: 0; background: var(--key-bg); color: var(--key-fg-strong);
+  font: 600 12px/1 var(--hud-code); letter-spacing: .07em; text-transform: uppercase; box-shadow: 0 2px 12px rgba(0, 0, 0, .55);
 }
 .native-journey .cypher-map .cypher-map-stop { min-height: 40px; padding: 9px 14px; }
-.native-journey .cypher-map .cypher-map-stop[data-kind="place"] { color: var(--key-fg); }
-.native-journey .cypher-map .cypher-map-stop:hover, .native-journey .cypher-map .cypher-map-stop:focus-visible { background: #f5f5f3; color: #16181a; outline: none; }
-.cypher-map-here { padding: 5px 10px; font-size: 10px; color: var(--hud-here); }
-.cypher-map-markers line { stroke: rgba(255, 255, 255, .55); }
+.native-journey .cypher-map .cypher-map-stop[data-kind="place"] { color: var(--key-fg); border-left-color: var(--hud-mint); }
+.native-journey .cypher-map .cypher-map-stop:hover, .native-journey .cypher-map .cypher-map-stop:focus-visible { background: var(--hud-mint); color: var(--hud-ink); outline: 1px solid var(--hud-mint); }
+.cypher-map-here { padding: 5px 10px; font-size: 10px; color: var(--hud-here); border-left-color: currentColor; }
+.cypher-map-markers line { stroke: var(--hud-mint); stroke-opacity: .55; }
 .cypher-map-hint { color: #e8e8e4; font: 500 11px/1.2 var(--hud-font); letter-spacing: .18em; text-transform: uppercase; text-shadow: var(--hud-shadow); }
 .cypher-map-hint kbd { min-width: 24px; height: 24px; padding: 0 6px; font-size: 11px; margin: 0 2px; vertical-align: middle; }
 
 @media (max-width: 699px) {
-  .gully-location { top: 44px; left: 12px; }
-  .hud-discovery { top: 18vh; }
-  .hud-discovery-sign strong { gap: 12px; letter-spacing: .22em; }
-  .hud-system { top: 10px; right: 12px; gap: 16px; }
+  .gully-journey { --brand-top: 12px; --brand-height: 39px; --brand-width: 136px; }
+  .gully-location { left: 12px; }
+  .hud-system { top: 12px; right: 12px; gap: 10px; }
   .hud-legend, .native-journey .gully-controls .hud-legend-folded { left: 12px; bottom: 18px; }
-  .hud-label, .hud-legend li > span:last-child, .native-journey .gully-controls button > span:last-child { font-size: 11px; letter-spacing: .22em; }
+  .hud-label, .hud-legend li > span:last-child, .native-journey .gully-controls button > span:last-child { font-size: 11px; }
   .native-journey kbd { min-width: 26px; height: 26px; font-size: 12px; }
-  .native-journey .gully-controls .hud-prompt { bottom: 190px; max-width: calc(100% - 24px); padding: 12px 20px; }
   .hud-panel { padding-left: 14px; padding-right: 14px; }
   .cypher-event-links { grid-template-columns: 1fr; }
   .native-journey .cypher-map .cypher-map-stop { min-height: 36px; padding: 7px 10px; font-size: 10px; letter-spacing: .14em; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .hud-discovery-sign, .native-journey .gully-controls .hud-prompt, .hud-panel { animation-duration: .01ms !important; }
-  .hud-discovery-sign { animation: none !important; }
-  .hud-meter span { transition: none; }
+  .hud-panel { animation: none; }
+  .hud-meter span, .native-journey .gully-controls button kbd { transition: none; }
 }
 .native-journey .cypher-contact-form[data-flat="true"] button.send-message { min-height: 32px; }
 .native-journey .cypher-contact-form[data-flat="true"] .contact-enquiry-form { padding-bottom: 10px; }

@@ -3,14 +3,14 @@ import { isRetiredVideoTexture, retainVideoTexture } from "../landing-page/stage
 import { lookAtPose } from "../immersive/world";
 import { fitWallView } from "./cypher-wall-view";
 
-const centre = [0, 11.59, -45.72] as const;
+export const aftermovieCentre = [0, 11.59, -45.72] as const;
 const screenWidth = 14.56, screenHeight = 5.98;
 const position = [0, 9.85, -35.5] as const;
-export const aftermovieFocus = lookAtPose(position, [centre[0], position[1], centre[2]]);
+export const aftermovieFocus = lookAtPose(position, [aftermovieCentre[0], position[1], aftermovieCentre[2]]);
 const panelSources = new Set(["left", "center", "right"].map(part => "REV15Z / Existing Aftermovie / " + part));
 
 export function aftermovieView(width: number, height: number, eye: readonly number[]) {
-  return fitWallView(width, height, eye, centre, screenWidth, screenHeight);
+  return fitWallView(width, height, eye, aftermovieCentre, screenWidth, screenHeight);
 }
 
 export function isAftermoviePanel(object: Object3D) {

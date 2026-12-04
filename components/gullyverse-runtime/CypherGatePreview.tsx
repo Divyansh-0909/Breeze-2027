@@ -1,10 +1,12 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import React, { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
-import { Box3, Euler, MathUtils, PerspectiveCamera, Vector3, VideoTexture, type Mesh } from "three";
+import { Box3, Euler, MathUtils, PerspectiveCamera, Vector3, Vector4, VideoTexture, type Mesh } from "three";
 import { useImmersiveInput } from "../immersive/input";
+import { projectMapPoint } from "../immersive/mapProjection";
 import { phoneCamera, ReadinessGate, SceneRenderer } from "../immersive/rendering";
 import { FinishingPass } from "../immersive/finishing";
 import { ImmersiveRuntime, sprintSpeed, walkSpeed } from "../immersive/runtime";
@@ -27,23 +29,23 @@ import type { CypherCatalog, CypherEvent } from "../../lib/events/cypher-catalog
 import { CypherTeamDialog } from "./CypherTeamDialog";
 import { CypherAftermovieControls } from "./CypherAftermovieControls";
 import {
-  accommodationApproach, accommodationFocus, accommodationView, isAccommodationArtwork, isAccommodationHousePlaster,
+  accommodationApproach, accommodationFocus, accommodationGeometry, accommodationView, isAccommodationArtwork, isAccommodationHousePlaster,
   isAccommodationOverlay, revealAccommodationHouseWall,
 } from "./cypher-accommodation";
-import { aftermovieFocus, aftermovieView, bindAftermovie, findAftermoviePanels, isAftermoviePanel } from "./cypher-aftermovie";
+import { aftermovieCentre, aftermovieFocus, aftermovieView, bindAftermovie, findAftermoviePanels, isAftermoviePanel } from "./cypher-aftermovie";
 import { stageVideoSource } from "../landing-page/stage3d/useStageVideo";
 import { useScreenFilm } from "./cypher-screen-film";
 import { GullyDiagnostics, markLoad } from "./gully-diagnostics";
 import { QualityGovernor } from "./quality-governor";
 import { chunkOrder, type Chunk } from "./chunk-order";
 import { loadRocketboxCrowd, type Crowd } from "./rocketbox-crowd";
-import { defaultTeam, mountTeamCarousel, nextTeam, teamFocus, teamIndex, teamView, type TeamDisplay } from "./team-carousel";
+import { defaultTeam, mountTeamCarousel, nextTeam, teamFocus, teamIndex, teamMuralCentre, teamView, type TeamDisplay } from "./team-carousel";
 import { mountSponsorDisplay } from "./sponsor-display";
 import { mountMarketLamps } from "./market-lamps";
 import walkSpace from "./cypher-walk-space.json";
 import { cypherStarts, startHref, type CypherStart } from "./cypher-map";
 import { createCypherMapDOM, CypherMap, CypherMapProjection } from "./CypherMap";
-import { DragIcon, HudLoading, HudLocation, PadIcon, useInputMode, zoneAt, type ArrivalProgress } from "./GullyHud";
+import { DragIcon, HudLoading, HudLocation, HudPrompt, PadIcon, useInputMode, zoneAt, type ArrivalProgress, type HudInteraction } from "./GullyHud";
 
 const { plaza } = cypherStarts;
 // Review only: `/runtime-preview/cypher?reviewCamera=px,py,pz,qx,qy,qz,qw,fov` pins the camera to an exact
@@ -53,20 +55,25 @@ const reviewCamera = (() => {
   const values = new URLSearchParams(window.location.search).get("reviewCamera")?.split(",").map(Number);
   return values?.length === 8 && values.every(Number.isFinite) ? values : null;
 })();
-const eventsFocus = lookAtPose([-9.7, 8.9, -31.05], [-15.85, 8.15, -31.05]);
+const eventsWallCentre = [-15.85, 8.15, -31.05] as const;
+const eventsFocus = lookAtPose([-9.7, 8.9, -31.05], eventsWallCentre);
 const assetRoot = "/models/gullyverse/locked-rev15z-";
 const QuarryArrivalScene = lazy(() => import("./QuarryArrivalScene"));
 type Start = "quarry" | CypherStart;
-type WallPanel = "events" | "team" | "aftermovie" | "accommodation";
+type WallPanel = Exclude<HudInteraction, "contact">;
 type WallUI = WallPanel | "active" | null;
 const wallFocus = { events: eventsFocus, team: teamFocus, aftermovie: aftermovieFocus, accommodation: accommodationFocus };
 const wallViews = { team: teamView, aftermovie: aftermovieView, accommodation: accommodationView };
-const wallLabel = {
-  events: "View events", team: "View team", aftermovie: "Watch Aftermovie",
-  accommodation: "Accommodation",
+const wallOrder: readonly WallPanel[] = ["aftermovie", "team", "events", "accommodation"];
+const interactionPoints = {
+  events: eventsWallCentre,
+  team: teamMuralCentre,
+  aftermovie: aftermovieCentre,
+  accommodation: accommodationGeometry.centre,
+  contact: cypherContact.windowTop,
 };
-type ContactUI = { available: boolean; placement: ContactPlacement; needsHeading: boolean };
-const closedContact: ContactUI = { available: false, placement: null, needsHeading: false };
+type ContactUI = { placement: ContactPlacement; needsHeading: boolean };
+const closedContact: ContactUI = { placement: null, needsHeading: false };
 const compactContactQuery = "(max-width: 699px), (max-height: 519px), (pointer: coarse)";
 const phoneWindowLine = 0.34;
 function canOpenContact(pose: { x: number; z: number }) {
@@ -106,7 +113,7 @@ class CanvasBoundary extends React.Component<{ children: React.ReactNode; onFail
   render() { return this.state.failed ? null : this.props.children; }
 }
 
-function GateScene({ runtime, curtain, reportZone, form, reportContact, panel, eventPage, reportWall, chooseEvent,
+function GateScene({ runtime, curtain, reportZone, form, reportContact, panel, eventPage, reportWall, prompt, reportPrompt, restorePromptFocus, chooseEvent,
   teamRequest, reportTeam, film, openWall, stopAftermovie, audio, ducked, reportWorld, reportArrival, setDpr, zoneState }: {
   runtime: ImmersiveRuntime;
   curtain: React.RefObject<HTMLDivElement | null>;
@@ -116,6 +123,9 @@ function GateScene({ runtime, curtain, reportZone, form, reportContact, panel, e
   panel: WallPanel | null;
   eventPage: CypherEvent[] | null;
   reportWall(state: WallUI): void;
+  prompt: React.RefObject<HTMLDivElement | null>;
+  reportPrompt(interaction: HudInteraction | null): void;
+  restorePromptFocus: React.RefObject<HudInteraction | null>;
   chooseEvent(id: string): void;
   teamRequest: { index: number };
   reportTeam(display: TeamDisplay): void;
@@ -172,6 +182,8 @@ function GateScene({ runtime, curtain, reportZone, form, reportContact, panel, e
   const listenerForward = useRef(new Vector3());
   const contact = useRef(closedContact);
   const wallState = useRef<WallUI>(null);
+  const promptState = useRef<HudInteraction | null>(null);
+  const promptClip = useRef(new Vector4());
   const carousel = useRef<ReturnType<typeof mountTeamCarousel>>(null);
   const corners = useRef([new Vector3(), new Vector3()]);
   const artwork = useRef<{ centre: [number, number, number]; width: number; height: number } | null>(null);
@@ -475,18 +487,47 @@ function GateScene({ runtime, curtain, reportZone, form, reportContact, panel, e
     }
     const settled = phase === "local" && !runtime.focusing && runtime.revealOpacity < 0.02;
     let nextWall: WallUI = null;
+    let nextPrompt: { interaction: HudInteraction; x: number; y: number } | null = null;
     if (settled && !map) {
       if (runtime.interacting) nextWall = panel === null ? null : "active";
-      else if (screenPanels && canOpenWall(runtime.pose, aftermovieFocus)) nextWall = "aftermovie";
-      else if (carousel.current && canOpenWall(runtime.pose, teamFocus)) nextWall = "team";
-      else if (eventPage && canOpenWall(runtime.pose, eventsFocus)) nextWall = "events";
-      else if (canOpenWall(runtime.pose, accommodationFocus)) nextWall = "accommodation";
+      else {
+        camera.updateMatrixWorld();
+        const project = (interaction: HudInteraction) => {
+          const point = projectMapPoint(interactionPoints[interaction], camera, size.width, size.height, promptClip.current);
+          return point && { interaction, ...point };
+        };
+        if (canOpenContact(runtime.pose)) nextPrompt = project("contact");
+        for (const wall of wallOrder) {
+          if ((wall === "aftermovie" && !screenPanels) || (wall === "team" && !carousel.current) ||
+              (wall === "events" && !eventPage) || !canOpenWall(runtime.pose, wallFocus[wall])) continue;
+          nextWall ??= wall;
+          nextPrompt ??= project(wall);
+          if (nextPrompt) break;
+        }
+      }
     }
     if (nextWall !== wallState.current) {
       wallState.current = nextWall;
       reportWall(nextWall);
     }
-    const available = settled && !map && !runtime.interacting && canOpenContact(runtime.pose);
+    const interaction = nextPrompt?.interaction ?? null;
+    if (interaction !== promptState.current) {
+      promptState.current = interaction;
+      reportPrompt(interaction);
+    }
+    const marker = prompt.current;
+    if (marker) {
+      marker.hidden = !nextPrompt || marker.dataset.interaction !== interaction;
+      if (nextPrompt && !marker.hidden) {
+        marker.style.setProperty("--anchor-x", `${nextPrompt.x}px`);
+        marker.style.setProperty("--anchor-y", `${nextPrompt.y}px`);
+        marker.toggleAttribute("data-below", nextPrompt.y < 132 && nextPrompt.y <= size.height / 2);
+        if (restorePromptFocus.current === interaction) {
+          restorePromptFocus.current = null;
+          marker.querySelector("button")?.focus({ preventScroll: true });
+        }
+      }
+    }
     let placement: ContactPlacement = settled && editing && sheet ? "sheet" : null;
     if (placement === "sheet" && form.current) {
       camera.updateMatrixWorld();
@@ -507,9 +548,8 @@ function GateScene({ runtime, curtain, reportZone, form, reportContact, panel, e
       });
     }
     const needsHeading = placement !== null && artwork.current === null;
-    if (available !== contact.current.available || placement !== contact.current.placement ||
-        needsHeading !== contact.current.needsHeading) {
-      contact.current = { available, placement, needsHeading };
+    if (placement !== contact.current.placement || needsHeading !== contact.current.needsHeading) {
+      contact.current = { placement, needsHeading };
       reportContact(contact.current);
     }
   }, -1);
@@ -564,10 +604,8 @@ function GateWalk({ start, team, initialEvent, canSendContact, catalog: served, 
   const curtain = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLDivElement>(null);
   const form = useRef<HTMLDivElement>(null);
-  const enquiry = useRef<HTMLButtonElement>(null);
-  const restoreContactFocus = useRef(false);
-  const browse = useRef<HTMLButtonElement>(null);
-  const restoreWallFocus = useRef<WallPanel | null>(null);
+  const prompt = useRef<HTMLDivElement>(null);
+  const restorePromptFocus = useRef<HudInteraction | null>(null);
   const watchingMovie = useRef(false);
   const holdCurtain = useRef(false);
   const mapButton = useRef<HTMLButtonElement>(null);
@@ -575,6 +613,7 @@ function GateWalk({ start, team, initialEvent, canSendContact, catalog: served, 
   const travelled = useRef(false);
   const [contact, setContact] = useState(closedContact);
   const [wallUI, setWallUI] = useState<WallUI>(null);
+  const [interaction, setInteraction] = useState<HudInteraction | null>(null);
   const [panel, setPanel] = useState<WallPanel | null>(null);
   const [audio] = useState(() => new GullyAudio());
   const [sound, setSound] = useState(soundPreference);
@@ -632,6 +671,7 @@ function GateWalk({ start, team, initialEvent, canSendContact, catalog: served, 
   // The screen loops the Aftermovie all visit; its sound is the stage and radio music (GullyAudio).
   const [worldReady, setWorldReady] = useState(false);
   const screen = useScreenFilm(useCallback(() => setMovieFailed(true), []), worldReady);
+  const { restart: restartScreen } = screen;
   useEffect(() => { if (screen.film) audio.attachFilm(screen.film.video); }, [audio, screen.film]);
   const stopAftermovie = useCallback(() => {
     if (!watchingMovie.current) return;
@@ -643,13 +683,13 @@ function GateWalk({ start, team, initialEvent, canSendContact, catalog: served, 
     const focus = wallFocus[target];
     if (!canOpenWall(marketRuntime.pose, focus) || !marketRuntime.focusInteraction(focus)) return;
     setPanel(target);
-    restoreWallFocus.current = target;
+    restorePromptFocus.current = target;
     if (target === "aftermovie") {
       setMovieFailed(false);
       watchingMovie.current = true;
-      screen.restart(deviceBudget().tier !== "low");
+      restartScreen(deviceBudget().tier !== "low");
     }
-  }, [marketRuntime, screen.restart]);
+  }, [marketRuntime, restartScreen]);
   const closeContact = useCallback(() => { marketRuntime.focusInteraction(null); }, [marketRuntime]);
   const closeWall = useCallback(() => {
     marketRuntime.focusInteraction(null);
@@ -668,18 +708,6 @@ function GateWalk({ start, team, initialEvent, canSendContact, catalog: served, 
     if (url.href !== window.location.href) window.history.replaceState(null, "", url);
   }, [teamRequest.index]);
   useEffect(() => {
-    if (contact.available && restoreContactFocus.current && enquiry.current) {
-      restoreContactFocus.current = false;
-      enquiry.current.focus();
-    }
-  }, [contact.available]);
-  useEffect(() => {
-    if (restoreWallFocus.current && wallUI === restoreWallFocus.current && browse.current) {
-      restoreWallFocus.current = null;
-      browse.current.focus();
-    }
-  }, [wallUI]);
-  useEffect(() => {
     if (!runtime.interacting) {
       stopAftermovie();
       setPanel(null);
@@ -695,8 +723,7 @@ function GateWalk({ start, team, initialEvent, canSendContact, catalog: served, 
   }, [initialEvent, wallUI, catalog, openWall, chooseWallEvent]);
   const travel = useCallback((stop: CypherStart) => {
     travelled.current = true;
-    restoreContactFocus.current = stop === "contact";
-    restoreWallFocus.current = stop === "events" || stop === "team" || stop === "aftermovie" || stop === "accommodation"
+    restorePromptFocus.current = stop === "contact" || stop === "events" || stop === "team" || stop === "aftermovie" || stop === "accommodation"
       ? stop : null;
     const href = startHref(window.location.href, stop);
     if (href !== window.location.href) window.history.replaceState(null, "", href);
@@ -721,7 +748,7 @@ function GateWalk({ start, team, initialEvent, canSendContact, catalog: served, 
       if (event.code === "KeyV") { event.preventDefault(); toggleSound(); return; }
       if (event.code === "KeyH" && walking) { event.preventDefault(); setLegend(open => !open); return; }
       if (event.code === "KeyE" && walking && !marketRuntime.interacting && !marketRuntime.getSnapshot().map) {
-        const action = enquiry.current ?? browse.current;
+        const action = prompt.current?.hidden === false ? prompt.current.querySelector("button") : null;
         if (action) { event.preventDefault(); action.click(); }
       }
     };
@@ -748,7 +775,8 @@ function GateWalk({ start, team, initialEvent, canSendContact, catalog: served, 
           <QuarryArrivalScene runtime={activeQuarry} curtain={curtain} holdCurtain={holdCurtain} />
         </Suspense> : <GateScene runtime={marketRuntime} curtain={curtain} reportZone={setZone}
           form={form} reportContact={setContact} panel={panel} eventPage={eventPage}
-          reportWall={setWallUI} chooseEvent={chooseWallEvent} teamRequest={teamRequest} reportTeam={reportTeam}
+          reportWall={setWallUI} prompt={prompt} reportPrompt={setInteraction} restorePromptFocus={restorePromptFocus}
+          chooseEvent={chooseWallEvent} teamRequest={teamRequest} reportTeam={reportTeam}
           film={screen.ready ? screen.film?.texture ?? null : null} openWall={openWall} stopAftermovie={stopAftermovie} zoneState={zoneState}
           audio={audio} ducked={panel === "aftermovie" && runtime.interacting} reportWorld={setWorldReady} reportArrival={setArrival} setDpr={setCanvasDpr} />}
         {!activeQuarry && <CypherMapProjection runtime={marketRuntime} elements={mapDom} />}
@@ -776,20 +804,13 @@ function GateWalk({ start, team, initialEvent, canSendContact, catalog: served, 
         </ul>
         : <button type="button" className="hud-legend-folded" aria-keyshortcuts="H" aria-expanded="false" onClick={() => setLegend(true)}>
           {input === "keys" && <kbd>H</kbd>}<span>Controls</span></button>)}
-      {!state.map && contact.available && <button key="contact" ref={enquiry} className="hud-prompt" aria-keyshortcuts="E"
-        aria-label="Leave a message" onClick={() => {
-          if (canOpenContact(marketRuntime.pose) && marketRuntime.focusInteraction(cypherContact.focus)) {
-            restoreContactFocus.current = true;
-          }
-        }}>
-        {input === "keys" ? <kbd>E</kbd> : <span className="hud-tap" aria-hidden="true">Tap</span>}
-        <span className="hud-prompt-text"><strong>Leave a message</strong></span>
-      </button>}
-      {!state.map && !contact.available && wallUI && wallUI !== "active" && <button key={wallUI} ref={browse} className="hud-prompt"
-        aria-keyshortcuts="E" aria-label={wallLabel[wallUI]} onClick={() => openWall(wallUI)}>
-        {input === "keys" ? <kbd>E</kbd> : <span className="hud-tap" aria-hidden="true">Tap</span>}
-        <span className="hud-prompt-text"><strong>{wallLabel[wallUI]}</strong></span>
-      </button>}
+      {!state.map && interaction && <HudPrompt key={interaction} element={prompt} interaction={interaction} input={input} activate={() => {
+        if (prompt.current?.hidden !== false) return;
+        if (interaction !== "contact") openWall(interaction);
+        else if (canOpenContact(marketRuntime.pose) && marketRuntime.focusInteraction(cypherContact.focus)) {
+          restorePromptFocus.current = "contact";
+        }
+      }} />}
       <div className="hud-system">
         <button ref={mapButton} type="button" aria-keyshortcuts="M"
           aria-label={state.map && state.mapStage !== "descent" ? "Close map" : "Map"}
@@ -844,8 +865,12 @@ export default function CypherGatePreview({ start = "market", team, initialEvent
       setStatus("unavailable");
     }
   }, []);
-  return <div className="native-journey">
-    <header className="native-header"><Link href="/">BREEZE <span>2027</span></Link></header>
+  return <div className="native-journey gully-journey">
+    <header className="native-header">
+      <Link href="/" className="gully-brand">
+        <Image src="/images/breeze-logo.webp" alt="Breeze 2027" width={1536} height={1024} sizes="(max-width: 699px) 136px, 166px" />
+      </Link>
+    </header>
     {status === "ready" && <CanvasBoundary onFailure={() => setStatus("unavailable")}>
       <GateWalk start={start} team={team} initialEvent={initialEvent} canSendContact={canSendContact} catalog={catalog} live={live} />
     </CanvasBoundary>}

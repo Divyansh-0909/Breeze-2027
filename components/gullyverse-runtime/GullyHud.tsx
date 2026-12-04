@@ -1,12 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type RefObject } from "react";
 import { mapStops, type CypherStart } from "./cypher-map";
 
-/**
- * In-world HUD pieces for the walkable gully, after open-world game HUDs: a place title that announces each
- * new place once, a loading screen with real progress and a tip, and key glyphs that follow the visitor's input.
- */
 export type InputMode = "keys" | "touch";
 
 /** Keys or touch, from the last input used; starts from the primary pointer. */
@@ -31,49 +27,36 @@ export const zoneAt = (z: number): Zone => {
   if (z < -1.5) return "Navigation approach";
   return "Market lane";
 };
-const zoneHint: Record<Zone, string> = {
-  "Market lane": "Cypher ahead",
-  "Navigation approach": "Every stop is on the board",
-  "Cypher gate": "Plaza ahead",
-  "Cypher forecourt": "Plaza ahead",
-  "Cypher plaza": "Join the crowd",
-};
-/** What a visitor can open in each place, read from the map so it never drifts from it. */
-function zoneLine(zone: Zone) {
-  const here = mapStops.filter(stop => stop.kind === "destination" && zoneAt(stop.marker[2]) === zone).map(stop => stop.label);
-  return here.length ? here.join(", ") : zoneHint[zone];
-}
-
-const seenKey = "gully-places-seen";
-function firstVisit(zone: Zone) {
-  try {
-    const seen: string[] = JSON.parse(sessionStorage.getItem(seenKey) ?? "[]");
-    if (seen.includes(zone)) return false;
-    sessionStorage.setItem(seenKey, JSON.stringify([...seen, zone]));
-  } catch { /* storage blocked: announce every time */ }
-  return true;
-}
-
-/** Top-left place name; a large title announces a place the first time the visitor walks into it. */
 export function HudLocation({ zone }: { zone: Zone }) {
-  const [banner, setBanner] = useState<Zone | null>(null);
-  useEffect(() => {
-    if (!firstVisit(zone)) return;
-    setBanner(zone);
-    const timer = window.setTimeout(() => setBanner(current => current === zone ? null : current), 3600);
-    return () => window.clearTimeout(timer);
-  }, [zone]);
-  return <>
-    <p className="gully-location" aria-live="polite">
-      <span className="hud-place">{zone}</span>
-    </p>
-    {banner && <div className="hud-discovery" key={banner} aria-hidden="true">
-      <div className="hud-discovery-sign">
-        <strong>{banner}</strong>
-        <span>{zoneLine(banner)}</span>
-      </div>
-    </div>}
-  </>;
+  return <p className="gully-location" aria-live="polite">{zone}</p>;
+}
+
+const interactionLabels = {
+  events: "View events",
+  team: "View team murals",
+  aftermovie: "Watch Aftermovie",
+  accommodation: "View accommodation",
+  contact: "Leave a message",
+};
+
+export type HudInteraction = keyof typeof interactionLabels;
+
+/** The scene positions this element each frame using the same camera as the world. */
+export function HudPrompt({ element, interaction, input, activate }: {
+  element: RefObject<HTMLDivElement | null>;
+  interaction: HudInteraction;
+  input: InputMode;
+  activate(): void;
+}) {
+  const action = interactionLabels[interaction];
+  return <div ref={element} className="hud-anchor" data-interaction={interaction} hidden>
+    <span className="hud-anchor-mark" aria-hidden="true" />
+    <span className="hud-anchor-leader" aria-hidden="true" />
+    <button type="button" className="hud-prompt" aria-keyshortcuts="E" aria-label={action} onClick={activate}>
+      {input === "keys" ? <kbd aria-hidden="true">E</kbd> : <span className="hud-tap" aria-hidden="true">Tap</span>}
+      <strong className="hud-prompt-label">{action}</strong>
+    </button>
+  </div>;
 }
 
 export type ArrivalProgress = { done: number; total: number };

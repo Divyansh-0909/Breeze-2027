@@ -10,14 +10,14 @@ export const teamSlides = source.slides;
 const first = teamSlides[0];
 const centre = first.centre as [number, number, number];
 const muralHeightScale = 0.90;
-const raisedCentre = [centre[0], centre[1] + first.heightM * (1 - muralHeightScale) / 2, centre[2]] as const;
+export const teamMuralCentre = [centre[0], centre[1] + first.heightM * (1 - muralHeightScale) / 2, centre[2]] as const;
 const maxWidth = Math.max(...teamSlides.map(slide => slide.widthM));
 const distance = 5.726;
 const viewingPosition = [centre[0] - distance, centre[1] + 0.23, centre[2]] as const;
 export const teamFocus = lookAtPose(viewingPosition, [centre[0], viewingPosition[1], centre[2]]);
 
 export function teamView(width: number, height: number, position: readonly number[]) {
-  return fitWallView(width, height, position, raisedCentre, maxWidth, first.heightM * muralHeightScale);
+  return fitWallView(width, height, position, teamMuralCentre, maxWidth, first.heightM * muralHeightScale);
 }
 
 export function teamIndex(value: string | undefined) {
@@ -58,7 +58,7 @@ export function mountTeamCarousel(plaza: Object3D, surfaces?: SurfaceLibrary | n
   const pivot = mesh.worldToLocal(anchor);
   const originalY = mesh.position.y, originalHeight = mesh.scale.y;
   mesh.scale.y = originalHeight * muralHeightScale;
-  mesh.position.y += raisedCentre[1] - centre[1] + pivot.y * (originalHeight - mesh.scale.y);
+  mesh.position.y += teamMuralCentre[1] - centre[1] + pivot.y * (originalHeight - mesh.scale.y);
   // Full colour (user request): the mural is exempt from the night palette grade (fidelity.ts), as painted.
   if (!original.userData.breezeNoGrade) { original.userData.breezeNoGrade = true; original.needsUpdate = true; }
   const loader = new TextureLoader();
