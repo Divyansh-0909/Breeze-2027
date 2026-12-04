@@ -93,6 +93,9 @@ function canOpenWall(pose: { x: number; z: number }, focus: { x: number; z: numb
  */
 const finishEnabled = () => typeof window === "undefined" ||
   !(window.location.pathname.startsWith("/runtime-preview") && new URLSearchParams(window.location.search).get("finish") === "off");
+/** Preview A/B for the GTA-style camera look (depth haze, distance blur, vignette): `?gtafx=off` keeps the older finish. */
+const gtaFxEnabled = () => typeof window === "undefined" ||
+  !(window.location.pathname.startsWith("/runtime-preview") && new URLSearchParams(window.location.search).get("gtafx") === "off");
 
 /** Interactive parts the chunk merging must keep as separate objects (baked-assets.ts). */
 const chunkLayout: ChunkLayout = {
@@ -100,7 +103,10 @@ const chunkLayout: ChunkLayout = {
     isReplacedByZones(mesh) || isAccommodationGroundGasket(mesh),
   excludeMaterial: isAccommodationHousePlaster,
   // Phase 2: the DJ table read as a floating prop; grounded PA stacks, a drum and crates replace it (courtyard-dressing.ts).
-  prune: (mesh: Mesh) => /DJ table|DJ tabletop|Turntable platter/.test(String(mesh.userData.runtimeOriginalSource ?? mesh.name)),
+  // User request, 4 Dec: the boxy low-poly parked scooters (body, seat, mirror, tyre) come out of the lane.
+  // and the blue MAKE SOME SPACE board standing out from the left wing (x −12.55, z −37.4).
+  prune: (mesh: Mesh) => /DJ table|DJ tabletop|Turntable platter|Parked scooter|Scooter (seat|mirror|tyre)|Restrained rooftop wall graphic/
+    .test(String(mesh.userData.runtimeOriginalSource ?? mesh.name)),
   // Phase 3 phone entrance budget: the market's hanging snack strips (7 printed fronts, 7 bodies, each its own print)
   // share two prints on phones, so they merge into 2 draws instead of 14; at phone size the prints are a few pixels.
   share: (name: string, mobile: boolean) => mobile ? /L02 \/ (printed packet|packet body)/.exec(name)?.[1] ?? null : null,
@@ -158,7 +164,7 @@ function GateScene({ runtime, curtain, reportZone, form, reportContact, panel, e
   // Camera finishing pass (realism rescue): halation, grain, vignette, one tone map. Preview A/B: `?finish=off`.
   const [finish] = useState(() => {
     if (!finishEnabled()) return null;
-    const pass = new FinishingPass(gl, fidelity.budget.tier === "low");
+    const pass = new FinishingPass(gl, fidelity.budget.tier === "low", gtaFxEnabled());
     pass.compile(gl);
     return pass;
   });
@@ -585,11 +591,41 @@ const stayLine = (open: boolean) => open
 
 function AccommodationControls({ close, open }: { close(): void; open: boolean }) {
   const back = useRef<HTMLButtonElement>(null);
+  const input = useInputMode();
   useEffect(() => { back.current?.focus({ preventScroll: true }); }, []);
+  // Esc returns to walking, as it closes the Events and Aftermovie panels.
+  useEffect(() => {
+    const escape = (event: KeyboardEvent) => { if (event.key === "Escape") { event.preventDefault(); close(); } };
+    window.addEventListener("keydown", escape);
+    return () => window.removeEventListener("keydown", escape);
+  }, [close]);
   return <section className="cypher-accommodation-controls" aria-label="Accommodation" aria-describedby="accommodation-status">
     <p className="sr-only" id="accommodation-status">{stayLine(open)}</p>
-    <button type="button" ref={back} onClick={close}>Back to walking</button>
+    <button type="button" ref={back} className="hud-back" onClick={close} aria-keyshortcuts="Escape">
+      {input === "keys" && <kbd>Esc</kbd>}<span>Back to walking</span></button>
   </section>;
+}
+
+/**
+ * Focus rings only while the visitor is moving focus with Tab: walking with the keyboard made Chrome treat the HUD's own
+ * focus moves (a panel's Back button, a prompt) as keyboard focus and ring them (journey.css, [data-gully-tab]).
+ */
+function useTabFocusRings() {
+  useEffect(() => {
+    const root = document.documentElement;
+    const key = (event: KeyboardEvent) => {
+      if (event.key === "Tab") root.setAttribute("data-gully-tab", "");
+      else if (!["Shift", "Control", "Alt", "Meta", "Enter", " "].includes(event.key)) root.removeAttribute("data-gully-tab");
+    };
+    const pointer = () => root.removeAttribute("data-gully-tab");
+    window.addEventListener("keydown", key, true);
+    window.addEventListener("pointerdown", pointer, true);
+    return () => {
+      window.removeEventListener("keydown", key, true);
+      window.removeEventListener("pointerdown", pointer, true);
+      root.removeAttribute("data-gully-tab");
+    };
+  }, []);
 }
 
 function AccommodationStatus({ open = accommodation.isAccommodationOpen }: { open?: boolean }) {
@@ -784,6 +820,9 @@ function GateWalk({ start, team, initialEvent, canSendContact, catalog: served, 
       {walking && runtime.interacting && contact.needsHeading &&
         <h2 className="cypher-contact-fallback-heading">Contact us</h2>}
     </div>
+    {/* Cinematic black vignette over the whole 3D view, painted before (so below) every HUD layer. A DOM layer, not
+        shader math: in the shader the haze and black lift brought the darkened edges back up (4 Dec 2026). */}
+    {gtaFxEnabled() && <div className="gully-vignette" aria-hidden="true" />}
     <div className="native-curtain" ref={curtain} aria-hidden="true" />
     {walking && state.map && <CypherMap runtime={marketRuntime} state={state} elements={mapDom} travel={travel} />}
     {landing && <div className="native-controls"><button onClick={() => runtime.enter()}>Enter Gullyverse</button></div>}
@@ -856,6 +895,7 @@ function GateWalk({ start, team, initialEvent, canSendContact, catalog: served, 
 export default function CypherGatePreview({ start = "market", team, initialEvent, canSendContact = false, catalog = null, live = false }:
   { start?: Start; team?: string; initialEvent?: string; canSendContact?: boolean; catalog?: CypherCatalog | null; live?: boolean }) {
   const [status, setStatus] = useState<"checking" | "ready" | "unavailable">("checking");
+  useTabFocusRings();
   useEffect(() => {
     try {
       const context = document.createElement("canvas").getContext("webgl2");

@@ -7,7 +7,7 @@ import type { Budget } from "./device-tier";
  * diffuse so the bake is not counted twice), so a new lamp would glow without lighting its wall. Pools add their
  * own diffuse to the baked irradiance, and highlights through three's RE_Direct.
  *
- * One uniform block shared by every patched material: fixed length (4 high / 4 medium / 3 low), so no shader ever
+ * One uniform block shared by every patched material: fixed length (10 high / 10 medium / 6 low), so no shader ever
  * recompiles when pools change. Positions are converted to view space on the CPU each frame and compared with
  * three's view-space geometryPosition / geometryNormal, so the same code lights meshes, instances and the
  * BatchedMesh crowd. Falloff: max(0, 1 − d²/r²)². `colour` is in irradiance/π units: a value of 1 lights a white,
@@ -17,8 +17,11 @@ export type Pool = { position: THREE.Vector3; radius: number; colour: THREE.Colo
 
 /**
  * A registered pool (Phase 3 registry). Any number may be registered; each frame the `count` best for the camera
- * are bound to the shader slots. Score = distance − radius, minus 5 m for pools within 10 m (so a wide pool far
- * away never crowds out the small practical beside the viewer) and minus `bias`. `active` gates a pool to its zone.
+ * are bound to the shader slots. Only pools whose reach (a sphere of `radius`) touches the view frustum compete, and
+ * one that comes into view is bound at full strength at once: it lit nothing on screen the frame before, so lamps
+ * stay on as the viewer walks instead of switching on as they come near. Score = distance − radius, minus 5 m for
+ * pools within 10 m (so a wide pool far away never crowds out the small practical beside the viewer) and minus
+ * `bias`. `active` gates a pool to its zone (only the Events room and the mural use it to light up on approach).
  * Callers may mutate position / colour / intensity at any time.
  */
 export type PoolSpec = Pool & { bias?: number; active?: (eye: THREE.Vector3) => boolean; label?: string; cone?: Cone };
@@ -26,8 +29,15 @@ export type PoolSpec = Pool & { bias?: number; active?: (eye: THREE.Vector3) => 
 export type Cone = { direction: THREE.Vector3; angle: number; penumbra: number };
 
 type Slot = { spec: PoolSpec | null; weight: number };
+/**
+ * A doorway in a wall across z (the lane–plaza gate): a pool on the far side competes only when its reach can be seen
+ * through the opening, so lamps behind the compound wall do not take slots from the ones in view.
+ */
+export type Portal = { z: number; x: [number, number]; y: [number, number] };
 
-const fadeIn = 0.35, fadeOut = 0.2, hysteresis = 1.5;
+// Zone-gated pools (Events, mural) light up on approach quickly; a far pool that gains or loses a slot in a busy view
+// crossfades slowly so the swap reads as nothing.
+const fadeIn = 0.35, fadeOut = 0.2, slowFade = 1.2, hysteresis = 1.5;
 
 export class LightPools {
   readonly count: number;
@@ -39,9 +49,19 @@ export class LightPools {
   private inner: number[] = [];
   private eye = new THREE.Vector3();
   private last = 0;
+  private frustum = new THREE.Frustum();
+  private viewProjection = new THREE.Matrix4();
+  private sphere = new THREE.Sphere();
+  /** Pools that were in view last frame (an unseen pool binds at full weight: no visible fade-in). */
+  private seen = new Set<PoolSpec>();
+  private pressure = 0;
+  /** Walls with one opening each (set by the scene); a pool across one competes only when seen through it. */
+  portals: Portal[] = [];
 
   constructor(budget: Budget) {
-    this.count = budget.tier === "low" ? 3 : 4;
+    // Enough for the lamps in view (walked route: up to 15 seen at once, the rest 30–45 m off in the haze), so the
+    // near ones never swap out as you walk.
+    this.count = budget.tier === "low" ? 6 : 10;
     this.slots = Array.from({ length: this.count }, () => ({ spec: null, weight: 0 }));
     this.uniforms = {
       breezePoolPos: { value: Array.from({ length: this.count }, () => new THREE.Vector4(0, -1000, 0, 1)) },
@@ -68,6 +88,22 @@ export class LightPools {
   /** The pools bound right now (diagnostics). */
   bound() { return this.slots.map(s => ({ label: s.spec?.label ?? null, weight: Number(s.weight.toFixed(2)) })); }
 
+  /** How many pools wanted a slot last frame (diagnostics: above `count`, the farthest ones swap). */
+  demand() { return this.pressure; }
+
+  /** Whether the pool's reach can be seen from the eye through every portal between them. */
+  private throughPortals(spec: PoolSpec) {
+    const eye = this.eye, c = spec.position, r = spec.radius;
+    for (const portal of this.portals) {
+      const eyeSide = eye.z - portal.z, poolSide = c.z - portal.z;
+      if (eyeSide * poolSide >= 0 || Math.abs(poolSide) < r) continue; // same side, or the reach crosses the wall
+      const t = eyeSide / (eyeSide - poolSide), x = eye.x + (c.x - eye.x) * t, y = eye.y + (c.y - eye.y) * t;
+      const slack = r * t; // the reach as seen at the wall
+      if (x < portal.x[0] - slack || x > portal.x[1] + slack || y < portal.y[0] - slack || y > portal.y[1] + slack) return false;
+    }
+    return true;
+  }
+
   private score(spec: PoolSpec) {
     const d = spec.position.distanceTo(this.eye);
     return d - spec.radius - (d < 10 ? 5 : 0) - (spec.bias ?? 0);
@@ -79,23 +115,34 @@ export class LightPools {
     this.last = now;
     camera.updateMatrixWorld();
     this.eye.setFromMatrixPosition(camera.matrixWorld);
-    const candidates = this.specs.filter(s => s.intensity > 0 && (!s.active || s.active(this.eye)))
+    this.viewProjection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+    this.frustum.setFromProjectionMatrix(this.viewProjection);
+    const inView = new Set<PoolSpec>();
+    for (const spec of this.specs) {
+      this.sphere.set(spec.position, spec.radius);
+      if (this.frustum.intersectsSphere(this.sphere) && this.throughPortals(spec)) inView.add(spec);
+    }
+    const wanted = this.specs.filter(s => s.intensity > 0 && inView.has(s) && (!s.active || s.active(this.eye)));
+    this.pressure = wanted.length;
+    const candidates = wanted
       .map(spec => ({ spec, score: this.score(spec) - (this.slots.some(slot => slot.spec === spec) ? hysteresis : 0) }))
       .sort((a, b) => a.score - b.score).slice(0, this.count).map(c => c.spec);
     for (const slot of this.slots) {
       if (slot.spec && !candidates.includes(slot.spec)) {
-        slot.weight = Math.max(0, slot.weight - delta / fadeOut);
+        // Out of view it lights nothing on screen: free the slot at once. In view (a zone gate or a busier view): fade.
+        slot.weight = inView.has(slot.spec) ? Math.max(0, slot.weight - delta / (slot.spec.active ? fadeOut : slowFade)) : 0;
         if (slot.weight === 0) slot.spec = null;
       }
     }
     for (const spec of candidates) {
       if (this.slots.some(slot => slot.spec === spec)) continue;
       const free = this.slots.find(slot => !slot.spec);
-      if (free) { free.spec = spec; free.weight = 0; }
+      if (free) { free.spec = spec; free.weight = this.seen.has(spec) ? 0 : 1; }
     }
+    this.seen = inView;
     this.slots.forEach((slot, i) => {
       const spec = slot.spec;
-      if (spec && candidates.includes(spec)) slot.weight = Math.min(1, slot.weight + delta / fadeIn);
+      if (spec && candidates.includes(spec)) slot.weight = Math.min(1, slot.weight + delta / (spec.active ? fadeIn : slowFade));
       if (!spec) {
         this.uniforms.breezePoolPos.value[i].set(0, -1000, 0, 1);
         this.uniforms.breezePoolColour.value[i].setRGB(0, 0, 0);

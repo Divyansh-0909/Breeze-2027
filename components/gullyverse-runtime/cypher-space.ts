@@ -16,6 +16,13 @@ const mapMargin = 2.5;
 // Very wide views are short phones in landscape, where the toolbar is a larger share.
 const mapBand = (aspect: number) => aspect > 1.9 ? { top: 0.2, bottom: 0.28 } : { top: 0.17, bottom: 0.21 };
 
+// The market shop counters stand out into the lane (to |x| 2.77, 3.26 m long; measured from the export, e.g.
+// "counter finish -1 -7.0": x −3.77 … −2.77, z 5.37 … 8.63) but were missing from the walk footprint, so the
+// visitor walked through them. Bounds as the solids: [minX, minY, maxX, maxY] with y = −z.
+const shopCounters = ([[-1, 25], [1, 16], [-1, 7], [1, 7], [-1, -2]] as const).map(([side, z]) => ({
+  bounds: [side < 0 ? -3.77 : 2.77, -z - 1.63, side < 0 ? -2.77 : 3.77, -z + 1.63] as [number, number, number, number],
+}));
+
 export function createCypherSpace(limits?: Limits) {
   const rooftop = walkSpace.strips.at(-1)!;
   if (limits?.plaza && (plazaSpace.sourceSHA256 !== walkSpace.sourceSHA256 || plazaSpace.deck !== rooftop.source)) {
@@ -25,7 +32,7 @@ export function createCypherSpace(limits?: Limits) {
     ...walkSpace.strips.slice(0, -1),
     ...plazaSpace.strips.map(strip => ({ ...rooftop, ...strip })),
   ] : walkSpace.strips;
-  const solids = limits?.plaza ? [...walkSpace.solids, ...plazaSpace.solids] : walkSpace.solids;
+  const solids = [...(limits?.plaza ? [...walkSpace.solids, ...plazaSpace.solids] : walkSpace.solids), ...shopCounters];
   const people = limits?.plaza ? plazaSpace.people : [];
   const strips = sourceStrips.flatMap(strip => {
     const from = Math.max(strip.start, limits?.start ?? strip.start);

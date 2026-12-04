@@ -253,6 +253,7 @@ export const inLane = (camera: THREE.Camera) => camera.position.z > -13.5;
 export function mountCourtyardDressing(plaza: THREE.Object3D, fidelity: Fidelity, zones?: (sink: DressingSink) => ZoneHooks): CourtyardDressing {
   const budget = fidelity.budget, size = budget.textureSize;
   const lamps = placeLamps(plaza);
+  const plazaLamps = lamps.length; // the plaza's own; the zones push theirs after
   const group = new THREE.Group(); group.name = "Courtyard dressing";
   const disposables: { dispose(): void }[] = [];
   const add = (mesh: THREE.Object3D, name: string) => { mesh.name = name; group.add(mesh); return mesh; };
@@ -611,10 +612,12 @@ ${groutCode()}`)
   // Light pools: the three lamps (the low tier has three pools: the back tube is dropped) and the screen spill (pool 0).
   // Registered (light-pools.ts): the registry binds the nearest few per frame, so zone pools can join.
   const pools = fidelity.pools;
+  // The compound wall: the lane and the plaza see each other's lamps only through the gate (z −14.99, |x| < 3).
+  pools.portals = [{ z: -14.99, x: [-3, 3], y: [FLOOR - 0.4, FLOOR + 5.2] }];
   const core = budget.tier === "low" ? 4 : 0; // phones keep the plaza's own pools ahead of the zones' while in the plaza
   const screenPool = pools.add({ x: 0, y: 11.0, z: -43.4 }, 15.5, "#9aa4b0", 0.28, { label: "screen spill", bias: core });
   const registered = [screenPool, ...lamps.map((lamp, i) => pools.add(vec(lamp.pool), lamp.radius, lamp.colour, lamp.intensity,
-    { label: lamp.label ?? `courtyard ${lamp.kind} ${i}`, bias: lamp.active ? 0 : core, active: lamp.active, cone: lamp.cone }))];
+    { label: lamp.label ?? `courtyard ${lamp.kind} ${i}`, bias: i < plazaLamps ? core : 0, active: lamp.active, cone: lamp.cone }))];
 
   // Film colour: 8 × 8 canvas average every 0.5 s, eased per frame.
   const sampler = document.createElement("canvas"); sampler.width = sampler.height = 8;

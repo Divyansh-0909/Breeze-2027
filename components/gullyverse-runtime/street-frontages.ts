@@ -70,13 +70,15 @@ export const streetFrontages: readonly StreetFrontage[] = [
     canopy: [-4.45, 4.46, 11.54, 1.85], condenser: [5.2, 9.77],
     upperCondensers: [[-3.65, 12.24, -0.11], [4.12, 12.27, -0.11], [0.35, 12.3, -0.11]], wetReach: 5.75,
   },
+  // The compound wall's lane face is at z −14.99 (probed; its 1 m bounding box reaches −14.19 only at the coping),
+  // so the gate dressing that stood at −14.19 hung 0.8 m out in front of it.
   {
-    name: "gate-west", centre: [-3.15, -14.19], facing: [0, 1], span: [-1.62, 1.72],
+    name: "gate-west", centre: [-3.15, -14.99], facing: [0, 1], span: [-1.62, 1.72],
     tileRuns: [[-1.54, 1.62, 0.57]], runoff: [[-1.6, 1.7, 9.8]], puddles: [[0.4, 1.12, 0.69, 0.28]],
     drains: [0.97], pipes: [[-0.83, 9.61]], wetReach: 2.35, lane: true,
   },
   {
-    name: "gate-east", centre: [3.15, -14.19], facing: [0, 1], span: [-1.7, 1.66],
+    name: "gate-east", centre: [3.15, -14.99], facing: [0, 1], span: [-1.7, 1.66],
     tileRuns: [[-1.62, 1.56, 0.57]], runoff: [[-1.7, 1.64, 9.8]], puddles: [[-0.22, 1.2, 0.81, 0.37]],
     drains: [-0.62], pipes: [[1.46, 9.6]], wetReach: 2.55, lane: true,
   },

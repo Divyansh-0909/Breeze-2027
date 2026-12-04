@@ -324,7 +324,8 @@ export function mountZoneDressing(sink: DressingSink, state: ZoneState): ZoneHoo
 
   // ---------------------------------------------------------------- 1. entrance (lane side of the compound wall)
   {
-    const wall = -14.19 + 0.012, n = new THREE.Vector3(0, 0, 1);
+    // The wall's lane face is at z −14.99 (probed): at −14.19 the stencils and flyers floated 0.8 m in front of it.
+    const wall = -14.99 + 0.012, n = new THREE.Vector3(0, 0, 1);
     const at = (x: number, y: number) => new THREE.Vector3(x, y, wall);
     sink.laneDecals.push(
       tint(quad(at(-2.75, 8.78), n, 2.5, 2.5 / 4.76, decals.gullyVerse, 1), RUST_INK, 0.55),
@@ -345,12 +346,12 @@ export function mountZoneDressing(sink: DressingSink, state: ZoneState): ZoneHoo
     sink.steel.push(strut(base, knee, 0.055), strut(knee, top, 0.045), strut(top, elbow, 0.04),
       strut(knee.clone().add(new THREE.Vector3(0, 0.25, 0)), elbow, 0.02)); // the arm and its brace, bent out over the lane
     lamps.push({ kind: "sodium", housing: [-3.2, 11.98, -9.7], facing: [0.82, 0, -0.57], pool: [-3.0, 11.6, -10.0], radius: 9,
-      colour: SODIUM, intensity: 1.3, label: "entrance streetlamp", active: eye => eye.z > -15, glow: [0.8, 0.8],
+      colour: SODIUM, intensity: 1.3, label: "entrance streetlamp", glow: [0.8, 0.8],
       // A tight cone down and across the lane onto the gate (penumbra 0.65), not an even sphere of light.
       cone: { direction: new THREE.Vector3(0.45, -0.82, -0.35).normalize(), angle: 0.62, penumbra: 0.65 } });
     // Cool screen spill falling out through the doorway onto the lane.
     lamps.push({ kind: "practical", housing: [0, 8.8, -16.5], facing: [0, 0, 1], pool: [0, 8.8, -16.5], radius: 6.5,
-      colour: new THREE.Color("#d8ae81"), intensity: 0.32, label: "gate spill", glow: [0.001, 0.001], active: eye => eye.z > -15 });
+      colour: new THREE.Color("#d8ae81"), intensity: 0.32, label: "gate spill", glow: [0.001, 0.001] });
   }
 
   // ---------------------------------------------------------------- 2. events wall (plane x −15.85, facing +x)
@@ -698,7 +699,7 @@ export function mountZoneDressing(sink: DressingSink, state: ZoneState): ZoneHoo
     // The screen keeps its authored image. Low work lamps light the route at the edge of the audience.
     lamps.push({ kind: "sodium", housing: [side * 15.57, 10.52, -43.3], facing: [-side, 0, 0],
       pool: [side * 14.83, 10.25, -43.3], radius: 9.3, colour: new THREE.Color("#ffcd91"),
-      intensity: 0.87, label: side < 0 ? "west screen aisle lamp" : "east screen aisle lamp", active: eye => eye.z < -33,
+      intensity: 0.87, label: side < 0 ? "west screen aisle lamp" : "east screen aisle lamp",
       cone: { direction: new THREE.Vector3(-side * 0.56, -0.83, 0).normalize(), angle: 1.1, penumbra: 0.65 } });
   }
 
@@ -717,7 +718,6 @@ export function mountZoneDressing(sink: DressingSink, state: ZoneState): ZoneHoo
     const { centre, facing } = accommodationGeometry;
     const f = vec([facing[0], facing[1], facing[2]]).normalize(), r = new THREE.Vector3(f.z, 0, -f.x); // viewer's right
     const at = (s: number, y: number, d: number) => vec([centre[0], y, centre[2]]).addScaledVector(r, s).addScaledVector(f, d);
-    const near = (eye: THREE.Vector3) => eye.x < -6 && eye.z > -24 && eye.z < -12;
     const win = 2.225; // the right window: r +1.6 … +2.85, y 8.0 … 9.4, 0.30 m deep
     // Tile skirting, plinth, open drain, services, AC units, spalled render, clutter (docs/runtime/MATERIAL-PASS-PLAN.md).
     facadeKit = accommodationKit(sink, { at: (sx: number, d: number, y: number) => at(sx, y, d), f, r },
@@ -726,12 +726,12 @@ export function mountZoneDressing(sink: DressingSink, state: ZoneState): ZoneHoo
     const signLens = accommodationLights.sign;
     const lamp = at(signLens.s, signLens.y, signLens.d);
     lamps.push({ kind: "practical", housing: lamp.toArray() as V, facing: [f.x, 0, f.z], pool: lamp.toArray() as V, radius: 4.6,
-      colour: new THREE.Color(signLens.colour), intensity: 1.02, label: "stay wall lamp", glow: [0.20, 0.055], active: near,
+      colour: new THREE.Color(signLens.colour), intensity: 1.02, label: "stay wall lamp", glow: [0.20, 0.055],
       cone: { direction: f.clone().multiplyScalar(0.1).add(new THREE.Vector3(0, -1, 0)).normalize(), angle: 1.15, penumbra: 0.65 } });
     const service = accommodationLights.service;
     lamps.push({ kind: "sodium", housing: at(service.s, service.y + 0.105, service.d - 0.42).toArray() as V,
       facing: [f.x, 0, f.z], pool: at(service.s, service.y, service.d).toArray() as V, radius: 6.4,
-      colour: new THREE.Color(service.colour), intensity: 0.63, label: "stay service light", glow: [0.5, 0.45], active: near,
+      colour: new THREE.Color(service.colour), intensity: 0.63, label: "stay service light", glow: [0.5, 0.45],
       cone: { direction: f.clone().multiplyScalar(0.23).addScaledVector(r, -0.24).add(new THREE.Vector3(0, -1, 0)).normalize(),
         angle: 1.0, penumbra: 0.67 } });
     sink.steel.push(strut(at(service.s, service.y + 0.16, 0.012), at(service.s, service.y + 0.16, service.d - 0.34), 0.018));
@@ -796,7 +796,7 @@ export function mountZoneDressing(sink: DressingSink, state: ZoneState): ZoneHoo
     void d0; void d1;
     const stairBulb = at(sMid + 0.12, yTop - 0.2, -0.72);
     lamps.push({ kind: "bulb", housing: stairBulb.toArray() as V, facing: [f.x, 0, f.z], pool: at(sMid, 8.3, -0.6).toArray() as V,
-      radius: 2.8, colour: new THREE.Color("#ffb45c"), intensity: 1.9, cord: yTop - 0.02, label: "stay stair bulb", active: near,
+      radius: 2.8, colour: new THREE.Color("#ffb45c"), intensity: 1.9, cord: yTop - 0.02, label: "stay stair bulb",
       cone: { direction: f.clone().multiplyScalar(0.35).add(new THREE.Vector3(0, -1, 0)).normalize(), angle: 1.1, penumbra: 0.7 } });
     // The collapsible gate in the reveal: half drawn across from the left when open, fully drawn when closed.
     {
@@ -821,14 +821,14 @@ export function mountZoneDressing(sink: DressingSink, state: ZoneState): ZoneHoo
       sink.glow.push(quad(at(win, 7.965, 0.075), f, 1.25, 0.024, atlas.emissive.sodiumLens, 0.7));
       const sliver = at(win, 8.05, 0.3);
       lamps.push({ kind: "practical", housing: sliver.toArray() as V, facing: [f.x, 0, f.z], pool: sliver.toArray() as V, radius: 2.2,
-        colour: TUNGSTEN, intensity: 0.4, label: "stay sliver", glow: [1.1, 0.04], active: near });
+        colour: TUNGSTEN, intensity: 0.4, label: "stay sliver", glow: [1.1, 0.04] });
     } else {
       // The window glows through a sheer curtain behind its baked bars (a room lit by a bulb behind the curtain).
       plate(sink.steel, at(win, 8.7, -0.3), f, 1.3, 1.4, 0.02);
       signParts.push(quad(at(win, 8.7, -0.27), f, 1.2, 1.36, sheet.curtain, 1));
       const room = at(win + 0.25, 9.1, -0.1);
       lamps.push({ kind: "practical", housing: room.toArray() as V, facing: [f.x, 0, f.z], pool: at(win + 0.2, 8.4, 0.41).toArray() as V,
-        radius: 3.7, colour: new THREE.Color("#ffd09b"), intensity: 0.52, label: "stay window", active: near,
+        radius: 3.7, colour: new THREE.Color("#ffd09b"), intensity: 0.52, label: "stay window",
         cone: { direction: f.clone().multiplyScalar(0.7).add(new THREE.Vector3(0, -0.6, 0)).normalize(), angle: 1.0, penumbra: 0.75 } });
     }
   }
@@ -843,7 +843,7 @@ export function mountZoneDressing(sink: DressingSink, state: ZoneState): ZoneHoo
     const p = (u: number, d: number, y: number) => vec(point(u, d, y));
     const out = p(0, 1, 0).sub(p(0, 0, 0)).normalize(), side = p(1, 0, 0).sub(p(0, 0, 0)).normalize();
     const { left, right, bottom, top, mid } = booth;
-    const width = right - left, height = top - bottom, near = (eye: THREE.Vector3) => eye.x > 6 && eye.z > -26 && eye.z < -12;
+    const width = right - left, height = top - bottom;
     // Cut the opening: materials of meshes that reach into the hole discard inside it (fidelity.ts). Chosen by bounds, not
     // name (the facade's material is merged under a collapsed name in the normal build). Only those meshes: a `discard`
     // in a shader costs early depth rejection, and on every plaza material it cost ~30% of the plaza's GPU frame
@@ -899,7 +899,7 @@ export function mountZoneDressing(sink: DressingSink, state: ZoneState): ZoneHoo
     // A bulb over the clerk.
     const bulb = p(mid + 0.5, booth.clerk + 0.1, top - 0.12);
     lamps.push({ kind: "bulb", housing: bulb.toArray() as V, facing: [out.x, 0, out.z], pool: p(mid + 0.5, booth.clerk + 0.07, top - 0.23).toArray() as V,
-      radius: 2.45, colour: new THREE.Color("#ffc27e"), intensity: 4.6, cord: top + 0.02, label: "contact bulb", glow: [0.62, 0.55], active: near,
+      radius: 2.45, colour: new THREE.Color("#ffc27e"), intensity: 4.6, cord: top + 0.02, label: "contact bulb", glow: [0.62, 0.55],
       cone: { direction: out.clone().multiplyScalar(-0.69).add(new THREE.Vector3(0, -1, 0)).normalize(), angle: 0.98, penumbra: 0.76 } });
     // The counter (user request, 28 Nov; the reference desk): on the clerk's counter behind the grille a desk lamp, an
     // open laptop turned to the window, two small speakers; on the outer ledge (top y 8.13, front face d −21.47) a stack of
@@ -921,7 +921,7 @@ export function mountZoneDressing(sink: DressingSink, state: ZoneState): ZoneHoo
       const mouth = head.clone().addScaledVector(tip, -0.065);
       sink.glow.push(tint(quad(mouth.clone().addScaledVector(out, 0.02), out, 0.1, 0.028, atlas.emissive.tubeLens, 1, -0.42), new THREE.Color("#ffad62"), 1.23));
       lamps.push({ kind: "practical", housing: head.toArray() as V, facing: [out.x, 0, out.z], pool: mouth.toArray() as V,
-        radius: 1.68, colour: new THREE.Color("#ffbe7c"), intensity: 3.70, label: "contact desk lamp", glow: [0.5, 0.17], active: near,
+        radius: 1.68, colour: new THREE.Color("#ffbe7c"), intensity: 3.70, label: "contact desk lamp", glow: [0.5, 0.17],
         cone: { direction: tip.clone().negate().addScaledVector(out, -0.16).normalize(), angle: 0.77, penumbra: 0.67 } });
       // Laptop (our left of the clerk): base and a lid leaning back 15°, its screen turned out toward the window.
       const lf = yawed(-0.35), lapAt = p(mid - 0.85, -22.18, deskY);
@@ -1074,7 +1074,7 @@ export function mountZoneDressing(sink: DressingSink, state: ZoneState): ZoneHoo
       atlas.emissive.tubeLens, 1), new THREE.Color("#ffce91"), 1.3));
     lamps.push({ kind: "practical", housing: fender.toArray() as V, facing: [out.x, 0, out.z],
       pool: p(mid - 0.21, frontage.depth + 0.61, 9.96).toArray() as V, radius: 5.3, colour: new THREE.Color("#ffce93"),
-      intensity: 0.72, label: "contact canopy lamp", glow: [0.5, 0.09], active: near,
+      intensity: 0.72, label: "contact canopy lamp", glow: [0.5, 0.09],
       cone: { direction: out.clone().multiplyScalar(-0.47).add(new THREE.Vector3(0, -1, 0)).normalize(), angle: 1.19, penumbra: 0.72 } });
     for (const [shift, sag] of [[0.0, 0.034], [0.055, 0.045]] as const) {
       sink.steel.push(wire(p(mid - 2.56, frontage.depth + 0.61, 10.19 + shift).toArray() as V,
@@ -1126,10 +1126,9 @@ export function mountZoneDressing(sink: DressingSink, state: ZoneState): ZoneHoo
     wall("band", v(4.22, 8.08, -10.17), NX, 1.5, { lane: true });
     wall("tall", v(3.98, 8.6, -14.99), Z, 0.4, { lane: true });
 
-    // Plaza: the left wing's ground floor (over the old flyers), the MAKE SOME SPACE board's lower corner, the right wing,
-    // and the far wall either side of the stage (the screen and its truss stay clean).
+    // Plaza: the left wing's ground floor (over the old flyers), the right wing, and the far wall either side of the
+    // stage (the screen and its truss stay clean). The MAKE SOME SPACE board is gone (user request, 4 Dec), and its patch.
     wall("wideB", v(-15.21, 8.55, -40.9), X, 2.6);
-    wall("band", v(-12.55, 8.62, -37.75), X, 1.0);
     wall("square", v(15.04, 8.7, -40.3), NX, 1.4);
     wall("wideA", v(-13.0, 8.85, -50.0), Z, 2.2, { brightness: 0.45 });
     wall("band", v(12.6, 8.8, -50.0), Z, 1.8, { brightness: 0.45 });

@@ -24,8 +24,10 @@ html,body,#root{margin:0;width:100%;height:100%;background:#010303}
   --key-fg-strong: #d9fff7;
   --hud-here: var(--hud-mint);
 }
-.native-journey *{box-sizing:border-box}.native-journey button,.native-journey a,.native-journey summary{touch-action:manipulation}.native-journey button{font:500 14px/1.2 var(--hud-font);cursor:pointer;background:#262626;color:#f5f5f5;border:0;border-radius:6px;padding:9px 15px;min-height:40px;transition:background-color .15s,transform .15s var(--ease-out)}.native-journey button:hover{background:#333}.native-journey button:active{transform:scale(.97)}.native-journey button:disabled{opacity:.45;cursor:default}.native-journey :focus-visible{outline:3px solid #eac853;outline-offset:3px}
-.native-canvas,.native-curtain{position:absolute;inset:0}.native-canvas canvas{display:block;touch-action:none}.native-curtain{background:#010303;pointer-events:none;z-index:2}
+.native-journey *{box-sizing:border-box}.native-journey button,.native-journey a,.native-journey summary{touch-action:manipulation}.native-journey button{font:500 14px/1.2 var(--hud-font);cursor:pointer;background:#262626;color:#f5f5f5;border:0;border-radius:6px;padding:9px 15px;min-height:40px;transition:background-color .15s,transform .15s var(--ease-out)}.native-journey button:hover{background:#333}.native-journey button:active{transform:scale(.97)}.native-journey button:disabled{opacity:.45;cursor:default}:root[data-gully-tab] .native-journey :focus-visible{outline:3px solid #eac853;outline-offset:3px}
+.native-canvas,.native-curtain{position:absolute;inset:0}
+/* Cinematic vignette (GTA-style look): clear of the centre 40%, ~35% black at the side midpoints, ~85% in the corners. */
+.gully-vignette{position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse farthest-corner at 50% 50%,rgba(0,0,0,0) 40%,rgba(0,0,0,.12) 55%,rgba(0,0,0,.35) 70%,rgba(0,0,0,.62) 85%,rgba(0,0,0,.85) 100%)}.native-canvas canvas{display:block;touch-action:none}.native-curtain{background:#010303;pointer-events:none;z-index:2}
 .native-header{position:absolute;z-index:4;top:16px;left:20px;right:20px;display:flex;align-items:center;justify-content:space-between;pointer-events:none;text-shadow:0 1px 3px #000}.native-header a{pointer-events:auto;color:inherit;text-decoration:none;font-weight:700;font-size:20px;letter-spacing:2px}.native-header a span{font-size:13px;color:#d7c9a5}
 .native-controls{position:absolute;z-index:3;left:50%;bottom:24px;transform:translateX(-50%);text-align:center;max-width:90vw;background:#0b1816e8;padding:12px 16px;border:1px solid #456155}.native-controls p{margin:0 0 10px}.native-controls>div{display:flex;gap:8px;justify-content:center}.native-controls small{display:block;margin:9px 0 0;color:#b8cbc1;font-size:12px}
 .native-touch{display:none!important}.native-access{position:absolute;z-index:4;bottom:18px;left:18px;display:flex;align-items:flex-end;gap:8px}.native-access details{background:#0b1816ed;padding:12px;max-width:200px}.native-access summary{cursor:pointer}.native-access nav{display:flex;flex-direction:column;gap:14px;margin-top:18px}.native-access a{color:#f7f3e8}
@@ -107,6 +109,32 @@ html,body,#root{margin:0;width:100%;height:100%;background:#010303}
   transform: translateX(-50%);
 }
 .native-journey .cypher-accommodation-controls button { min-height: 44px; white-space: nowrap; }
+/* Back to walking: the HUD prompt card (corner-cut, dark glass, coral-to-mint hairline), not a stock rounded button. */
+.native-journey .cypher-accommodation-controls .hud-back {
+  position: relative; isolation: isolate; display: inline-flex; align-items: center; gap: 10px; min-height: 44px; padding: 7px 16px 7px 9px;
+  background: none; border-radius: 0; color: var(--hud-text); font: 600 13px/1.2 var(--hud-code, var(--hud-font));
+  letter-spacing: .08em; text-transform: uppercase; text-shadow: var(--hud-shadow);
+}
+.native-journey .cypher-accommodation-controls .hud-back:not(:has(kbd)) { padding-left: 16px; }
+.cypher-accommodation-controls .hud-back::before, .cypher-accommodation-controls .hud-back::after { content: ""; position: absolute; inset: 0; z-index: -1; }
+.cypher-accommodation-controls .hud-back::before { background: #161d22b3; clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 0 100%); }
+.cypher-accommodation-controls .hud-back::after {
+  background: linear-gradient(140deg, #ff9a91cc, #e6d9c7b3 42%, #88f5dfdb);
+  clip-path: polygon(evenodd, 0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 0 100%, 0 0,
+    1px 1px, 1px calc(100% - 1px), calc(100% - 1px) calc(100% - 1px), calc(100% - 1px) 10.5px,
+    calc(100% - 10.5px) 1px, 1px 1px);
+}
+.native-journey .cypher-accommodation-controls .hud-back:hover { background: none; }
+.cypher-accommodation-controls .hud-back:hover::before { background: #102127d9; }
+.cypher-accommodation-controls .hud-back:hover::after { background: var(--hud-mint); }
+.native-journey .cypher-accommodation-controls .hud-back kbd {
+  flex: none; min-width: 30px; height: 26px; padding: 0 5px; display: inline-grid; place-items: center; border: 1px solid #88f5dfbb;
+  border-radius: 1px; background: #101a1ecc; color: var(--hud-mint); font: 600 11px/1 var(--hud-code); letter-spacing: 0;
+}
+.native-journey .cypher-accommodation-controls .hud-back:hover kbd { background: var(--hud-mint); color: var(--hud-ink); }
+/* Focus rings only after Tab (CypherGatePreview useTabFocusRings): the HUD moves focus itself as panels open. */
+:root[data-gully-tab] .cypher-accommodation-controls .hud-back:focus-visible::after { background: var(--hud-mint); }
+:root:not([data-gully-tab]) .gully-journey :focus-visible:not(input, textarea, select) { outline: none; }
 .cypher-accommodation-status h2 { margin: 16px 0 4px; font-size: 20px; font-weight: 600; }
 .native-loading .cypher-accommodation-status p { margin-bottom: 16px; font-size: 16px; }
 @media (orientation: landscape) and (max-height: 519px) {
@@ -148,7 +176,7 @@ html,body,#root{margin:0;width:100%;height:100%;background:#010303}
 .cypher-map .cypher-map-stop, .cypher-map-here { position: absolute; top: 0; left: 0; white-space: nowrap; box-shadow: 0 2px 12px #0008; }
 .cypher-map .cypher-map-stop { pointer-events: auto; min-height: 44px; padding: 10px 14px; border: 1px solid #decc9980; border-radius: 0; background: #1d211bee; color: #f7f1df; font-size: 13px; cursor: pointer; }
 .cypher-map .cypher-map-stop[data-kind="place"] { background: #142520ee; border-color: #7fae9a80; }
-.cypher-map .cypher-map-stop:hover, .cypher-map .cypher-map-stop:focus-visible { background: #e0c78f; color: #151914; outline: 2px solid #fff3cf; outline-offset: 2px; }
+.cypher-map .cypher-map-stop:hover, :root[data-gully-tab] .cypher-map .cypher-map-stop:focus-visible { background: #e0c78f; color: #151914; outline: 2px solid #fff3cf; outline-offset: 2px; }
 .cypher-map .cypher-map-stop:disabled { cursor: default; }
 .cypher-map-here { padding: 4px 8px; font-size: 11px; background: #0d2a21e0; color: #d6fff0; border: 1px solid #4fd1a580; }
 .cypher-map-hint { position: absolute; left: 0; right: 0; bottom: 96px; margin: 0; padding: 0 12px; text-align: center; font-size: 12px; letter-spacing: .04em; text-shadow: 0 2px 8px #000; }
@@ -215,7 +243,7 @@ html,body,#root{margin:0;width:100%;height:100%;background:#010303}
   background: none; border: 0; border-radius: 6px; color: inherit; text-align: left;
 }
 .native-journey .gully-controls button:hover { background: none; }
-.native-journey .gully-controls button:hover kbd, .native-journey .gully-controls button:focus-visible kbd { background: var(--hud-mint); color: var(--hud-ink); }
+.native-journey .gully-controls button:hover kbd, :root[data-gully-tab] .native-journey .gully-controls button:focus-visible kbd { background: var(--hud-mint); color: var(--hud-ink); }
 .native-journey .gully-controls button:active kbd { transform: scale(.94); }
 .native-journey .gully-controls button kbd { transition: background-color .15s, color .15s, transform .15s var(--ease-out); }
 
@@ -275,8 +303,8 @@ html,body,#root{margin:0;width:100%;height:100%;background:#010303}
     1px 1px, 1px calc(100% - 1px), calc(100% - 1px) calc(100% - 1px), calc(100% - 1px) 10.5px,
     calc(100% - 10.5px) 1px, 1px 1px);
 }
-.hud-prompt:is(:hover, :focus-visible)::before { background: #102127d9; }
-.hud-prompt:is(:hover, :focus-visible)::after { background: var(--hud-mint); }
+.hud-prompt:hover::before, :root[data-gully-tab] .hud-prompt:focus-visible::before { background: #102127d9; }
+.hud-prompt:hover::after, :root[data-gully-tab] .hud-prompt:focus-visible::after { background: var(--hud-mint); }
 .native-journey .gully-controls .hud-prompt:active { transform: none; }
 .native-journey .gully-controls .hud-prompt :is(kbd, .hud-tap) {
   flex: none; min-width: 26px; height: 26px; padding: 0 5px; border: 1px solid #88f5dfbb; border-radius: 1px;
@@ -334,7 +362,7 @@ html,body,#root{margin:0;width:100%;height:100%;background:#010303}
   font: 500 12px/1.2 var(--hud-font); letter-spacing: .24em; text-transform: uppercase;
 }
 .native-journey .hud-panel .hud-text-button:hover { background: none; }
-.native-journey .hud-panel .hud-text-button:hover kbd, .native-journey .hud-panel .hud-text-button:focus-visible kbd { background: #f5f5f3; color: #16181a; }
+.native-journey .hud-panel .hud-text-button:hover kbd, :root[data-gully-tab] .native-journey .hud-panel .hud-text-button:focus-visible kbd { background: #f5f5f3; color: #16181a; }
 .hud-panel-foot { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-top: 14px; color: var(--hud-dim); font: 500 11px/1.2 var(--hud-font); letter-spacing: .2em; text-transform: uppercase; }
 .hud-panel-status { margin-top: 10px !important; color: var(--hud-dim); font-size: 13px; }
 
@@ -345,7 +373,7 @@ html,body,#root{margin:0;width:100%;height:100%;background:#010303}
 .native-journey .hud-panel .hud-step { width: 44px; height: 44px; min-height: 44px; padding: 0; background: none; border-radius: 8px; color: var(--key-fg-strong); }
 .native-journey .hud-panel .hud-step:hover { background: none; }
 .native-journey .hud-panel .hud-step kbd { min-width: 38px; height: 38px; color: var(--key-fg-strong); font-size: 16px; }
-.native-journey .hud-panel .hud-step:hover kbd, .native-journey .hud-panel .hud-step:focus-visible kbd { background: #f5f5f3; color: #16181a; }
+.native-journey .hud-panel .hud-step:hover kbd, :root[data-gully-tab] .native-journey .hud-panel .hud-step:focus-visible kbd { background: #f5f5f3; color: #16181a; }
 .native-journey .hud-panel .hud-step:active { transform: scale(.94); }
 .hud-pips { display: flex; gap: 4px; margin: 0; padding: 0; list-style: none; }
 .hud-pips li { width: 18px; height: 2px; background: rgba(255, 255, 255, .25); transition: background-color .2s; }
@@ -360,7 +388,7 @@ html,body,#root{margin:0;width:100%;height:100%;background:#010303}
   width: 100%; min-height: 36px; padding: 6px 10px; background: none; border-radius: 4px; color: var(--hud-text); text-align: left; overflow-wrap: anywhere;
   font: 500 14px/1.3 var(--hud-font); border-left: 2px solid rgba(255, 255, 255, .2);
 }
-.native-journey .cypher-event-links button:hover, .native-journey .cypher-event-links button:focus-visible { background: #ff74711f; border-left-color: var(--hud-coral, #fff); }
+.native-journey .cypher-event-links button:hover, :root[data-gully-tab] .native-journey .cypher-event-links button:focus-visible { background: #ff74711f; border-left-color: var(--hud-coral, #fff); }
 .cypher-events-dialog p { margin: 8px 0; color: var(--hud-dim); font-size: 14px; line-height: 1.6; }
 .cypher-event-description { white-space: pre-wrap; overflow-wrap: anywhere; color: var(--hud-text) !important; }
 .cypher-events-dialog a { color: #fff; font: 500 12px/1.2 var(--hud-font); letter-spacing: .22em; text-transform: uppercase; }
@@ -400,7 +428,7 @@ html,body,#root{margin:0;width:100%;height:100%;background:#010303}
 }
 .native-journey .cypher-map .cypher-map-stop { min-height: 40px; padding: 9px 14px; }
 .native-journey .cypher-map .cypher-map-stop[data-kind="place"] { color: var(--key-fg); border-left-color: var(--hud-mint); }
-.native-journey .cypher-map .cypher-map-stop:hover, .native-journey .cypher-map .cypher-map-stop:focus-visible { background: var(--hud-mint); color: var(--hud-ink); outline: 1px solid var(--hud-mint); }
+.native-journey .cypher-map .cypher-map-stop:hover, :root[data-gully-tab] .native-journey .cypher-map .cypher-map-stop:focus-visible { background: var(--hud-mint); color: var(--hud-ink); outline: 1px solid var(--hud-mint); }
 .cypher-map-here { padding: 5px 10px; font-size: 10px; color: var(--hud-here); border-left-color: currentColor; }
 .cypher-map-markers line { stroke: var(--hud-mint); stroke-opacity: .55; }
 .cypher-map-hint { color: #e8e8e4; font: 500 11px/1.2 var(--hud-font); letter-spacing: .18em; text-transform: uppercase; text-shadow: var(--hud-shadow); }

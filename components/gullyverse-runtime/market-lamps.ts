@@ -42,7 +42,6 @@ export function mountMarketLamps(roots: Object3D[], pools: LightPools) {
         centre.y -= 0.17;
         record.pool = pools.add(centre, 7.2, "#ffcb91", 0.55, {
           label: `market lamp ${id}`,
-          active: eye => eye.z > -14.6 && Math.abs(eye.z - centre.z) < 12.3,
           cone: { direction: new Vector3(-Math.sign(centre.x) * 0.30, -0.954, 0).normalize(), angle: 0.96, penumbra: 0.68 },
         });
       }

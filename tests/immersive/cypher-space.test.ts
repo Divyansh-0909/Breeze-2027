@@ -194,11 +194,19 @@ test("the open gate allows passage but its leaf, jamb and wall prevent shortcuts
 });
 
 test("diagonal motion slides along the lane and stays on the grade at joins", () => {
-  const p = cypher.resolve({ x: 3.1, z: 9 }, { x: 4, z: 7 });
-  assert.ok(p.x <= 3.6 - world.playerRadius && p.z < 7.01);
+  // Between the shop counters at z 7 and z 16 (cypher-space shopCounters), so only the lane edge stops it.
+  const p = cypher.resolve({ x: 3.1, z: 13 }, { x: 4, z: 11 });
+  assert.ok(p.x <= 3.6 - world.playerRadius && p.z < 11.01);
   for (const [sourceY, expected] of [[-10, 6], [0, 6.5], [5, 6.75], [14, 7.2]]) {
     assert.ok(Math.abs(cypher.grade({ x: 0, z: -sourceY })! - expected) < 1e-6);
     assert.ok(cypher.clearance({ x: 0, z: -sourceY }) > 0);
+  }
+});
+
+test("the lane shop counters are solid", () => {
+  for (const [side, z] of [[-1, 25], [1, 16], [-1, 7], [1, 7], [-1, -2]]) {
+    const p = cypher.resolve({ x: 0, z }, { x: side * 3.4, z });
+    assert.ok(p.x * side <= 2.77 - world.playerRadius + 1e-3, `counter at ${side} ${z} let the walker reach x ${p.x}`);
   }
 });
 
